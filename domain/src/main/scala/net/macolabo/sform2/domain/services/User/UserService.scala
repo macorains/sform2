@@ -32,6 +32,16 @@ trait UserService {
   def save(user: User): Future[User]
 
   def save(userSaveRequest: UserSaveRequest, sessionInfo: SessionInfo): Future[User]
+
+  /**
+   * ユーザー保存リクエストの事前チェック
+   * - 更新（user_id あり）の場合、対象ユーザーがログイン中のグループに属していること
+   *   （他グループのユーザー ID を指定して自グループへ付け替えるのを防ぐ）
+   * - メールアドレスがグループを問わず他のユーザーに使われていないこと
+   *   （ログインはメールアドレスだけでユーザーを特定するため）
+   * @return 問題があればエラーコード（"NOT_FOUND" / "ALREADY_EXISTS"）、なければ None
+   */
+  def checkSaveRequest(userSaveRequest: UserSaveRequest, sessionInfo: SessionInfo): Option[String]
   /**
    * Saves the social profile for a user.
    *

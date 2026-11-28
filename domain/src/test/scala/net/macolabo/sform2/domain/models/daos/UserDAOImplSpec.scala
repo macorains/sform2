@@ -137,4 +137,18 @@ class UserDAOImplSpec extends FixtureAnyFlatSpec  with GuiceOneServerPerSuite wi
       )
     }.update().apply()
   }
+
+  // isEmailTaken
+  it should "detect email addresses used in any group" in { implicit session =>
+    val userDAO = new UserDAOImpl()
+    val id = UUID.randomUUID()
+    userDAO.create(User(id, "taken-spec@example.com", Some("x"), Some("other-group"), Some("operator"),
+      None, None, None, Some("taken-spec-mail@example.com"), None, activated = false, deletable = true,
+      java.time.ZonedDateTime.now(), java.time.ZonedDateTime.now()))
+
+    assert(userDAO.isEmailTaken("taken-spec@example.com", None))
+    assert(userDAO.isEmailTaken("taken-spec-mail@example.com", None))
+    assert(!userDAO.isEmailTaken("taken-spec@example.com", Some(id.toString)))
+    assert(!userDAO.isEmailTaken("free-spec@example.com", None))
+  }
 }

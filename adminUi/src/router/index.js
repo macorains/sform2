@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
 import AdminView from '../views/AdminView.vue'
+import SystemView from '../views/SystemView.vue'
 import FormView from '../views/FormView.vue'
 import FormDetailView from '../views/FormDetailView.vue'
 import LoginView from '../views/LoginView.vue'
@@ -10,6 +11,7 @@ import NotFoundView from '../views/NotFoundView.vue'
 import { useAuthStore } from '@/stores/auth'
 
 // meta.public: ログイン不要 / meta.requiresAdmin: admin ロールのみ
+// meta.requiresSystemAdmin: システム管理グループの admin ロールのみ
 // それ以外のルートはログイン必須
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -25,6 +27,12 @@ const router = createRouter({
       name: 'admin',
       component: AdminView,
       meta: { requiresAdmin: true }
+    },
+    {
+      path: '/system',
+      name: 'system',
+      component: SystemView,
+      meta: { requiresSystemAdmin: true }
     },
     {
       path: '/form',
@@ -95,6 +103,9 @@ router.beforeEach(async (to) => {
   }
 
   if (to.meta.requiresAdmin && !auth.isAdmin) {
+    return { name: 'form' }
+  }
+  if (to.meta.requiresSystemAdmin && !auth.isSystemAdmin) {
     return { name: 'form' }
   }
   return true

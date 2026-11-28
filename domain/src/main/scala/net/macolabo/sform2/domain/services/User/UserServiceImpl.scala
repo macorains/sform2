@@ -9,7 +9,9 @@ import org.pac4j.core.credentials.password.ShiroPasswordEncoder
 import java.time.ZonedDateTime
 import java.util.UUID
 import javax.inject.Inject
-import scala.concurrent.{ExecutionContext, Future}
+import scala.concurrent.duration.Duration
+import scala.concurrent.{Await, ExecutionContext, Future}
+import scala.util.Try
 
 /**
  * Handles actions to users.
@@ -83,6 +85,17 @@ class UserServiceImpl @Inject() (userDAO: UserDAO)(implicit ex: ExecutionContext
       created = ZonedDateTime.now(),
       modified = ZonedDateTime.now()
     ))
+  }
+
+  def checkSaveRequest(userSaveRequest: UserSaveRequest, sessionInfo: SessionInfo): Option[String] = {
+    val targetInGroup = userSaveRequest.userId.forall(id =>
+      Try(UUID.fromString(id)).toOption
+        .flatMap(uuid => Await.result(userDAO.find(uuid), Duration.Inf))
+        .exists(_.user_group.exists(_.equalsIgnoreCase(sessionInfo.user_group)))
+    )
+    if (!targetInGroup) Some("NOT_FOUND")
+    else if (userDAO.isEmailTaken(userSaveRequest.email, userSaveRequest.userId)) Some("ALREADY_EXISTS")
+    else None
   }
 
   def delete(userId: String, sessionInfo: SessionInfo): Unit = {

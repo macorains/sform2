@@ -1,5 +1,6 @@
 package net.macolabo.sform2.controllers
 
+import net.macolabo.sform2.domain.services.Group.GroupService
 import javax.inject.Inject
 import net.macolabo.sform2.domain.services.User.UserService
 import org.webjars.play.WebJarsUtil
@@ -35,7 +36,8 @@ class SignInController @Inject() (
   cache: SyncCacheApi,
   mailerClient: MailerClient,
   ws: WSClient,
-  playContextFactory: PlayContextFactory
+  playContextFactory: PlayContextFactory,
+  val groupService: GroupService
 )(
   implicit
   webJarsUtil: WebJarsUtil,
@@ -64,7 +66,8 @@ class SignInController @Inject() (
     val profiles = getProfiles(controllerComponents)(request)
     val profile = profiles.get(0)
     checkUser(profile).map {
-      case Some(u) =>
+      // 所属グループが停止中・未登録の場合はログインさせない
+      case Some(u) if u.user_group.flatMap(groupService.getActiveGroup).nonEmpty =>
         Redirect(configuration.get[String]("sform.oauth.redirectUrl"))
           .withSession(
             "user_id" -> u.id.toString,
@@ -72,8 +75,8 @@ class SignInController @Inject() (
             "user_role" -> u.role.getOrElse("")
           )
         // TODO 複数グループに属するユーザーの場合どうするか考える
-      case None =>
-        // 未登録ユーザー。別アカウントで再ログインできるようセッションも破棄する
+      case _ =>
+        // 未登録ユーザー（またはグループ停止中）。別アカウントで再ログインできるようセッションも破棄する
         Forbidden(net.macolabo.sform2.views.html.redirect(configuration.get[String]("sform.oauth.loginFailedUrl")))
           .withNewSession
     }
@@ -104,11 +107,15 @@ class SignInController @Inject() (
   def me: Action[AnyContent] = Authenticated { request =>
     Try(SessionInfo(request.session)) match {
       case Success(sessionInfo) =>
+        // Authenticated を通っているのでグループは有効
+        val group = groupService.getActiveGroup(sessionInfo.user_group)
         Ok(Json.obj(
           "user_id" -> sessionInfo.user_id,
           "user_group" -> sessionInfo.user_group,
           "user_role" -> sessionInfo.user_role,
-          "is_admin" -> (sessionInfo.user_role == "admin")
+          "group_name" -> group.map(_.group_name),
+          "is_admin" -> sessionInfo.isAdmin,
+          "is_system_admin" -> (sessionInfo.isAdmin && group.exists(_.is_system))
         ))
       case Failure(e) =>
         Unauthorized(s"Session invalid. ${e.getMessage}")

@@ -1,5 +1,6 @@
 package net.macolabo.sform2.controllers
 
+import net.macolabo.sform2.domain.services.Group.GroupService
 import com.google.inject.Inject
 import net.macolabo.sform2.domain.models.SessionInfo
 import net.macolabo.sform2.domain.services.ApiToken.ApiTokenService
@@ -17,7 +18,8 @@ import scala.util.{Failure, Success, Try}
 
 class ApiTokenController @Inject()(
   apiTokenService: ApiTokenService,
-  val controllerComponents: SecurityComponents
+  val controllerComponents: SecurityComponents,
+  val groupService: GroupService
 )(
   implicit
   ex: ExecutionContext
@@ -27,7 +29,7 @@ class ApiTokenController @Inject()(
   with Pac4jUtil
   with SessionAuthentication {
 
-  def save: Action[AnyContent] = Authenticated { implicit request =>
+  def save: Action[AnyContent] = GroupAdminAuthenticated { implicit request =>
     Try(SessionInfo(request.session)) match {
       case Success(sessionInfo) =>
         request.body.asJson match {
@@ -46,7 +48,7 @@ class ApiTokenController @Inject()(
     }
   }
 
-  def getExpiry: Action[AnyContent] = Authenticated { implicit request =>
+  def getExpiry: Action[AnyContent] = GroupAdminAuthenticated { implicit request =>
     Try(SessionInfo(request.session)) match {
       case Success(sessionInfo) =>
         apiTokenService.getExpiry(sessionInfo) match {

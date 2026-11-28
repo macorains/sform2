@@ -1,5 +1,6 @@
 package net.macolabo.sform2.controllers
 
+import net.macolabo.sform2.domain.services.Group.GroupService
 import net.macolabo.sform2.domain.models.SessionInfo
 import net.macolabo.sform2.domain.services.Form.sendtestmail.FormSendTestMailRequest
 import net.macolabo.sform2.domain.services.Form.update.FormUpdateRequest
@@ -20,7 +21,8 @@ import scala.util.{Failure, Success, Try}
 
 class FormController @Inject() (
   val controllerComponents: SecurityComponents,
-  formService: FormService
+  formService: FormService,
+  val groupService: GroupService
 )(
   implicit
   webJarsUtil: WebJarsUtil,
