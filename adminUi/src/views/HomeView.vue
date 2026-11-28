@@ -1,6 +1,7 @@
 <script setup>
 import { RouterLink } from 'vue-router'
 import HeaderMenu from '../components/HeaderMenu.vue'
+import PageHero from '../components/PageHero.vue'
 
 const features = [
   {
@@ -25,11 +26,9 @@ const features = [
   <main>
     <HeaderMenu/>
     <BContainer>
-      <section class="hero text-center py-5 mb-4">
-        <h1 class="display-5 fw-bold">SForm</h1>
-        <p class="lead text-secondary mb-4">Webフォームの作成・ホスティングサービス</p>
+      <PageHero title="SForm" lead="Webフォームの作成・ホスティングサービス">
         <RouterLink to="/login" class="btn btn-primary btn-lg px-5">ログイン</RouterLink>
-      </section>
+      </PageHero>
 
       <BRow class="g-4 mb-5">
         <BCol v-for="feature in features" :key="feature.title" md="4">
@@ -45,10 +44,6 @@ const features = [
 </template>
 
 <style scoped>
-.hero {
-  border-bottom: 1px solid var(--bs-border-color);
-}
-
 .feature-icon {
   font-size: 2.5rem;
 }
