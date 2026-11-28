@@ -6,7 +6,9 @@ case class GroupGetResponse(
   group_code: String,
   group_name: String,
   status: Int,
-  is_system: Boolean
+  is_system: Boolean,
+  max_users: Option[Int],
+  max_forms: Option[Int]
 )
 
 object GroupGetResponse {

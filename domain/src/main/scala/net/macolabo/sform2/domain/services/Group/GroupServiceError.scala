@@ -13,6 +13,9 @@ object GroupServiceError {
   case object InvalidGroupName extends GroupServiceError("INVALID_GROUP_NAME")
   case object InvalidStatus extends GroupServiceError("INVALID_STATUS")
   case object InvalidAdminUser extends GroupServiceError("INVALID_ADMIN_USER")
+  case object InvalidLimit extends GroupServiceError("INVALID_LIMIT")
+  /** ルーティング（/system/group/list）と衝突するなど、グループコードとして使えない値 */
+  case object ReservedGroupCode extends GroupServiceError("RESERVED_GROUP_CODE")
   /** システム管理グループを停止すると誰もグループ管理できなくなるため禁止 */
   case object CannotDisableSystemGroup extends GroupServiceError("CANNOT_DISABLE_SYSTEM_GROUP")
 }

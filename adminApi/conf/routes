@@ -38,6 +38,9 @@ POST /user @net.macolabo.sform2.controllers.UserController.save()
 DELETE /user/:user_id @net.macolabo.sform2.controllers.UserController.delete(user_id: String)
 
 
+# group
+GET /group/usage @net.macolabo.sform2.controllers.GroupController.usage()
+
 # group（システム管理者専用）
 GET /system/group/list @net.macolabo.sform2.controllers.GroupController.getList()
 GET /system/group/:group_code @net.macolabo.sform2.controllers.GroupController.get(group_code: String)

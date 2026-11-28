@@ -13,6 +13,16 @@
           {{ statusText(row.item.status) }}
         </BBadge>
       </template>
+      <template #cell(user_count)="row">
+        <span :class="{ 'text-danger fw-bold': limitReached(row.item.user_count, row.item.max_users) }">
+          {{ usageText(row.item.user_count, row.item.max_users) }}
+        </span>
+      </template>
+      <template #cell(form_count)="row">
+        <span :class="{ 'text-danger fw-bold': limitReached(row.item.form_count, row.item.max_forms) }">
+          {{ usageText(row.item.form_count, row.item.max_forms) }}
+        </span>
+      </template>
       <template #cell(actions)="row">
         <BButton variant="primary" size="sm" @click="edit(row.item)">
           <i class="bi bi-pencil"></i>
@@ -45,7 +55,7 @@ import { BBadge, BButton, BModal, BSpinner, BTable } from "bootstrap-vue-3"
 import { computed, onMounted, ref } from "vue"
 import { useHttpRequest } from "@/composables/useHttpRequest.js"
 import GroupConfigEdit from "@/components/system/GroupConfigEdit.vue"
-import { GROUP_STATUS_ACTIVE, groupStatusOptions } from "@/components/system/groupMessages.js"
+import { GROUP_STATUS_ACTIVE, groupStatusOptions, usageText } from "@/components/system/groupMessages.js"
 
 const { requestGet, loading } = useHttpRequest()
 
@@ -58,9 +68,12 @@ const fields = ref([
   { key: 'group_code', sortable: true, label: 'グループコード' },
   { key: 'group_name', sortable: true, label: 'グループ名' },
   { key: 'status', sortable: true, label: 'ステータス' },
-  { key: 'user_count', sortable: true, label: 'ユーザー数' },
+  { key: 'user_count', sortable: true, label: 'ユーザー数 / 上限' },
+  { key: 'form_count', sortable: true, label: 'フォーム数 / 上限' },
   { key: 'actions', label: '操作' },
 ])
+
+const limitReached = (count, max) => max !== null && max !== undefined && count >= max
 
 const statusText = (status) => groupStatusOptions.find(o => o.value === status)?.text ?? status
 

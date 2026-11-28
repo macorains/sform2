@@ -76,7 +76,7 @@
 <script setup>
 import {BSpinner} from "bootstrap-vue-3";
 import {computed, reactive, ref, defineEmits, inject} from "vue";
-import {useHttpRequest} from "@/composables/useHttpRequest.js";
+import {toMessage, useHttpRequest} from "@/composables/useHttpRequest.js";
 
 const { requestGet, requestPost, loading } = useHttpRequest()
 const showError = inject("showError")
@@ -154,7 +154,7 @@ const saveUser = () => {
   requestPost('/user', userData, response => {
     emit('load')
   }, error => {
-    showError(error.response.data.message)
+    showError(toMessage(error))
   })
 }
 

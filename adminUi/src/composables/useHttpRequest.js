@@ -1,10 +1,18 @@
 import { computed, getCurrentInstance, inject, ref } from "vue"
 
-const toMessage = (error) => {
+// adminApi が {"message": code} で返す共通のエラーコード
+const errorMessages = {
+    USER_LIMIT_EXCEEDED: 'グループのユーザー数が上限に達しているため、ユーザーを追加できません',
+    FORM_LIMIT_EXCEEDED: 'グループのフォーム数が上限に達しているため、フォームを作成できません',
+    ALREADY_EXISTS: '既に登録されているメールアドレスです',
+    FORBIDDEN: 'この操作を行う権限がありません'
+}
+
+export const toMessage = (error) => {
     const response = error.response
     if (!response) return '通信エラーが発生しました'
     const data = response.data
-    if (data?.message) return data.message
+    if (data?.message) return errorMessages[data.message] || data.message
     // Play のエラーページ等の HTML はそのまま表示しない
     if (typeof data === 'string' && data && !data.trimStart().startsWith('<')) return data
     return `エラーが発生しました (HTTP ${response.status})`

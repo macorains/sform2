@@ -52,7 +52,10 @@ class UserController @Inject() (
                 userService.checkSaveRequest(value, sessionInfo) match {
                   case Some("NOT_FOUND") => Future.successful(NotFound(Json.obj("message" -> "NOT_FOUND")))
                   case Some(code) => Future.successful(BadRequest(Json.obj("message" -> code)))
-                  case None => userService.save(value, sessionInfo).map(_ => Ok)
+                  case None => userService.save(value, sessionInfo).map {
+                    case Right(_) => Ok
+                    case Left(exceeded) => Conflict(Json.obj("message" -> exceeded.code))
+                  }
                 }
               }
             )

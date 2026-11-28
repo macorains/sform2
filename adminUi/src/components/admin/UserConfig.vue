@@ -17,8 +17,13 @@
     </BTable>
     <BRow>
       <BCol class="text-end">
+        <div v-if="userUsageText" class="mt-4 small" :class="userLimitReached ? 'text-danger' : 'text-secondary'">
+          ユーザー数: {{ userUsageText }}
+          <span v-if="userLimitReached">（上限に達しているため追加できません）</span>
+        </div>
         <BButton
-            class="mt-4 right-aligned"
+            class="mt-2 right-aligned"
+            :disabled="userLimitReached"
             @click="add"
         >
           <i class="bi bi-file-earmark-plus"></i>
@@ -37,10 +42,12 @@ import {BButton, BModal, BSpinner, BTable} from "bootstrap-vue-3";
 import {computed, getCurrentInstance, inject, onMounted, ref} from "vue";
 import { useHttpRequest } from "@/composables/useHttpRequest.js"
 import UserConfigEdit from "@/components/admin/UserConfigEdit.vue";
+import { useGroupUsage } from "@/composables/useGroupUsage.js"
 
 
 const instance = getCurrentInstance()
 const { requestGet, requestDelete, loading } = useHttpRequest()
+const { loadUsage, userLimitReached, userUsageText } = useGroupUsage()
 
 const editModalVisible = ref(false)
 const userEditRef = ref(null)
@@ -67,6 +74,7 @@ const load = () => {
         userList.value = response.data.user_list.map(d => convert(d))
       }
   )
+  loadUsage()
 }
 
 const checkExists = (data) => {

@@ -154,6 +154,13 @@ vendor/bin/phpunit --group known-bug    # 既知の不具合を記録したテ�
   API 呼び出しと、formApi の `/signin`（JWT 発行）が拒否される。
 - ログインはメールアドレスだけでユーザーを特定するため、メールアドレスはグループをまたいで一意
   （`UserDAO.isEmailTaken`）。
+- 上限数は `m_group.max_users` / `max_forms`（evolution 8、NULL は無制限）。ユーザー・フォームを新規作成する
+  処理は `GroupQuotaService.withinUserQuota` / `withinFormQuota` の block 内で、渡された DBSession を使って
+  行うこと（グループ行を `FOR UPDATE` でロックしてから件数を数えるので、同時作成でも上限を超えない）。
+  `FormDAO.update` は `id` が無いと新規作成になるため、`/form` からの保存も上限の対象。上限を下げても既存データは
+  消さない。超過時は 409 + `{"message":"USER_LIMIT_EXCEEDED" | "FORM_LIMIT_EXCEEDED"}`。現在数と上限は
+  `GET /group/usage`（adminUi の `composables/useGroupUsage.js`）。
+- グループコード `list` / `new` は `/system/group/*` のルートと衝突するため予約語。
 
 ## 既知の注意点（Known gotchas）
 

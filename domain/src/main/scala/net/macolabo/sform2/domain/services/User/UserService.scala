@@ -2,6 +2,7 @@ package net.macolabo.sform2.domain.services.User
 
 import net.macolabo.sform2.domain.models.SessionInfo
 import net.macolabo.sform2.domain.models.entity.user.User
+import net.macolabo.sform2.domain.services.Group.quota.GroupQuotaExceeded
 
 import java.util.UUID
 import scala.concurrent.Future
@@ -31,7 +32,11 @@ trait UserService {
    */
   def save(user: User): Future[User]
 
-  def save(userSaveRequest: UserSaveRequest, sessionInfo: SessionInfo): Future[User]
+  /**
+   * ユーザー保存リクエストによる作成・更新（checkSaveRequest で事前チェックしてから呼ぶ）
+   * @return 新規作成でグループのユーザー数上限に達している場合は Left
+   */
+  def save(userSaveRequest: UserSaveRequest, sessionInfo: SessionInfo): Future[Either[GroupQuotaExceeded, User]]
 
   /**
    * ユーザー保存リクエストの事前チェック

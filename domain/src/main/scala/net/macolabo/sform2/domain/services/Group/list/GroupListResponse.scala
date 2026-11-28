@@ -7,7 +7,10 @@ case class GroupResponse(
   group_name: String,
   status: Int,
   is_system: Boolean,
-  user_count: Int
+  user_count: Int,
+  max_users: Option[Int],
+  form_count: Int,
+  max_forms: Option[Int]
 )
 
 object GroupResponse {

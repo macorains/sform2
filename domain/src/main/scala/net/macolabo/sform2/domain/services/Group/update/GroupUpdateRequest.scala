@@ -8,7 +8,9 @@ import play.api.libs.json.{Format, Json}
 case class GroupUpdateRequest(
   group_code: String,
   group_name: String,
-  status: Int
+  status: Int,
+  max_users: Option[Int],
+  max_forms: Option[Int]
 )
 
 object GroupUpdateRequest {

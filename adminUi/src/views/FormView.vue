@@ -3,6 +3,7 @@ import { ref, inject, onMounted } from 'vue'
 import HeaderMenu from '../components/HeaderMenu.vue'
 import { useRouter } from "vue-router";
 import { useHttpRequest } from "@/composables/useHttpRequest.js"
+import { useGroupUsage } from "@/composables/useGroupUsage.js"
 
 // Composition APIを使うので、export default {} は不要
 const data = ref([])
@@ -16,6 +17,7 @@ const fields = ref([
 const router = useRouter()
 const { requestGet, requestPost, requestDelete, loading } = useHttpRequest()
 const showConfirm = inject("showConfirm")
+const { loadUsage, formLimitReached, formUsageText } = useGroupUsage()
 
 
 function loadFormList(callback) {
@@ -26,6 +28,7 @@ function loadFormList(callback) {
         if (callback) callback()
       }
   )
+  loadUsage()
 }
 
 // ライフサイクルフック
@@ -113,7 +116,13 @@ function deleteForm(row) {
           </BButton>
         </template>
       </b-table>
-      <BButton class="mt-3" variant="primary" @click="createForm"><i class="bi bi-plus"></i>フォーム追加</BButton>
+      <div class="d-flex align-items-center mt-3">
+        <BButton variant="primary" :disabled="formLimitReached" @click="createForm"><i class="bi bi-plus"></i>フォーム追加</BButton>
+        <span v-if="formUsageText" class="ms-3 small" :class="formLimitReached ? 'text-danger' : 'text-secondary'">
+          フォーム数: {{ formUsageText }}
+          <span v-if="formLimitReached">（上限に達しているため追加できません）</span>
+        </span>
+      </div>
     </div>
   </main>
 </template>

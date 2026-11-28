@@ -3,6 +3,7 @@ package net.macolabo.sform2.domain.services.User
 import net.macolabo.sform2.domain.models.SessionInfo
 import net.macolabo.sform2.domain.models.daos.UserDAO
 import net.macolabo.sform2.domain.models.entity.user.User
+import net.macolabo.sform2.domain.services.Group.quota.{GroupQuotaExceeded, GroupQuotaService}
 import org.apache.shiro.authc.credential.DefaultPasswordService
 import org.pac4j.core.credentials.password.ShiroPasswordEncoder
 
@@ -19,7 +20,10 @@ import scala.util.Try
  * @param userDAO The user DAO implementation.
  * @param ex      The execution context.
  */
-class UserServiceImpl @Inject() (userDAO: UserDAO)(implicit ex: ExecutionContext) extends UserService {
+class UserServiceImpl @Inject() (
+  userDAO: UserDAO,
+  groupQuotaService: GroupQuotaService
+)(implicit ex: ExecutionContext) extends UserService {
 
   /**
    * Retrieves a user that matches the specified ID.
@@ -62,14 +66,14 @@ class UserServiceImpl @Inject() (userDAO: UserDAO)(implicit ex: ExecutionContext
    */
   def save(user: User): Future[User] = userDAO.save(user)
 
-  def save(userSaveRequest: UserSaveRequest, sessionInfo: SessionInfo): Future[User] = {
+  def save(userSaveRequest: UserSaveRequest, sessionInfo: SessionInfo): Future[Either[GroupQuotaExceeded, User]] = {
     val userId = userSaveRequest.userId.map(UUID.fromString).getOrElse(UUID.randomUUID())
     val encoder = new ShiroPasswordEncoder(new DefaultPasswordService)
     val password = userSaveRequest.userId
       .flatMap(_ => userSaveRequest.password)
       .orElse(Some(encoder.encode(UUID.randomUUID().toString)))
 
-    save(User(
+    val user = User(
       id = userId,
       username = userSaveRequest.email,
       password = password,
@@ -84,7 +88,17 @@ class UserServiceImpl @Inject() (userDAO: UserDAO)(implicit ex: ExecutionContext
       deletable = true,
       created = ZonedDateTime.now(),
       modified = ZonedDateTime.now()
-    ))
+    )
+
+    if (userSaveRequest.userId.isDefined) {
+      save(user).map(Right(_))
+    } else {
+      // 新規作成はグループのユーザー数上限を確認し、同じトランザクションで登録する
+      Future.successful(groupQuotaService.withinUserQuota(sessionInfo.user_group) { implicit session =>
+        userDAO.create(user)
+        user
+      })
+    }
   }
 
   def checkSaveRequest(userSaveRequest: UserSaveRequest, sessionInfo: SessionInfo): Option[String] = {

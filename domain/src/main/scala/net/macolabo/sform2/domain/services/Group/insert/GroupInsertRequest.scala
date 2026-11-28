@@ -20,6 +20,8 @@ case class GroupInsertRequest(
   group_code: String,
   group_name: String,
   status: Int,
+  max_users: Option[Int],
+  max_forms: Option[Int],
   admin_user: GroupInsertAdminUserRequest
 )
 

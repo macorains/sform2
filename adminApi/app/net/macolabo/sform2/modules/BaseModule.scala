@@ -5,6 +5,7 @@ import net.codingwell.scalaguice.ScalaModule
 import net.macolabo.sform2.domain.models.daos.{ApiTokenDAO, ApiTokenDAOImpl, AuthTokenDAO, AuthTokenDAOImpl, FormDAO, FormDAOImpl, GroupDAO, GroupDAOImpl, PostdataDAO, PostdataDAOImpl, TransferConfigDAO, TransferConfigDAOImpl, TransferConfigMailAddressDAO, TransferConfigMailAddressDAOImpl, TransferConfigSesMailDAO, TransferConfigSesMailDAOImpl, TransferConfigSalesforceDAO, TransferConfigSalesforceDAOImpl, TransferConfigSalesforceObjectDAO, TransferConfigSalesforceObjectDAOImpl, TransferConfigSalesforceObjectFieldDAO, TransferConfigSalesforceObjectFieldDAOImpl, TransferConfigSmtpMailDAO, TransferConfigSmtpMailDAOImpl, TransferDetailLogDAO, TransferDetailLogDAOImpl, TransferLogDAO, TransferLogDAOImpl, UserDAO, UserDAOImpl}
 import net.macolabo.sform2.domain.services.ApiToken.{ApiTokenService, ApiTokenServiceImpl}
 import net.macolabo.sform2.domain.services.Group.{GroupService, GroupServiceImpl}
+import net.macolabo.sform2.domain.services.Group.quota.{GroupQuotaService, GroupQuotaServiceImpl}
 import net.macolabo.sform2.domain.services.TransferConfig.{TransferConfigService, TransferConfigServiceImpl}
 import net.macolabo.sform2.domain.services.User.{UserService, UserServiceImpl}
 
@@ -36,6 +37,7 @@ class BaseModule extends AbstractModule with ScalaModule {
     // Services
     bind[ApiTokenService].to[ApiTokenServiceImpl]
     bind[GroupService].to[GroupServiceImpl]
+    bind[GroupQuotaService].to[GroupQuotaServiceImpl]
     bind[TransferConfigService].to[TransferConfigServiceImpl]
     bind[UserService].to[UserServiceImpl]
   }

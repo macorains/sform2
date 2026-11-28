@@ -12,8 +12,9 @@ import net.macolabo.sform2.domain.services.Form.list.FormListResponse
 import net.macolabo.sform2.domain.services.Form.insert.FormInsertResponse
 import net.macolabo.sform2.domain.services.Form.sendtestmail.{FormSendTestMailRequest, FormSendTestMailResponse}
 import net.macolabo.sform2.domain.services.Form.update.{FormUpdateRequest, FormUpdateResponse}
+import net.macolabo.sform2.domain.services.Group.quota.{GroupQuotaExceeded, GroupQuotaService}
 import play.api.mvc.Session
-import scalikejdbc.DB
+import scalikejdbc.{DB, DBSession}
 
 import scala.concurrent.ExecutionContext
 import scala.jdk.CollectionConverters._
@@ -21,7 +22,8 @@ import scala.util.{Failure, Success, Try}
 
 class FormService @Inject()(
   formDAO: FormDAO,
-  transferConfigMailAddressDAO: TransferConfigMailAddressDAOImpl
+  transferConfigMailAddressDAO: TransferConfigMailAddressDAOImpl,
+  groupQuotaService: GroupQuotaService
 ) (implicit ex: ExecutionContext) {
 
   /**
@@ -54,27 +56,28 @@ class FormService @Inject()(
    *
    * @param formUpdateRequest フォーム作成リクエストデータ
    * @param sessionInfo セッションデータ
-   * @return フォーム作成結果レスポンス
+   * @return フォーム作成結果レスポンス。グループのフォーム数上限に達している場合は Left
    */
-  def insert(formUpdateRequest: FormUpdateRequest, sessionInfo: SessionInfo): FormInsertResponse = {
-    DB.localTx(implicit session => {
-      val (id, hashedId) = formDAO.update(sessionInfo.user_id, sessionInfo.user_group, formUpdateRequest)
-      FormInsertResponse(id, hashedId)
-    })
+  def insert(formUpdateRequest: FormUpdateRequest, sessionInfo: SessionInfo): Either[GroupQuotaExceeded, FormInsertResponse] = {
+    saveForm(formUpdateRequest, sessionInfo).map { case (id, hashedId) => FormInsertResponse(id, hashedId) }
   }
 
   /**
-   * フォーム更新
+   * フォーム更新（id が無い場合は新規作成になる）
    *
    * @param formUpdateRequest フォーム更新リクエストデータ
    * @param sessionInfo セッションデータ
-   * @return フォーム更新結果レスポンス
+   * @return フォーム更新結果レスポンス。新規作成でグループのフォーム数上限に達している場合は Left
    */
-  def update(formUpdateRequest: FormUpdateRequest, sessionInfo: SessionInfo): FormUpdateResponse = {
-    DB.localTx(implicit session => {
-      val (id, _) = formDAO.update(sessionInfo.user_id, sessionInfo.user_group, formUpdateRequest)
-      FormUpdateResponse(id)
-    })
+  def update(formUpdateRequest: FormUpdateRequest, sessionInfo: SessionInfo): Either[GroupQuotaExceeded, FormUpdateResponse] = {
+    saveForm(formUpdateRequest, sessionInfo).map { case (id, _) => FormUpdateResponse(id) }
+  }
+
+  // FormDAO.update は id が無いとフォームを新規作成するので、その場合だけ上限を確認して同じトランザクションで作成する
+  private def saveForm(formUpdateRequest: FormUpdateRequest, sessionInfo: SessionInfo): Either[GroupQuotaExceeded, (BigInt, String)] = {
+    def save(implicit session: DBSession) = formDAO.update(sessionInfo.user_id, sessionInfo.user_group, formUpdateRequest)
+    if (formUpdateRequest.id.isEmpty) groupQuotaService.withinFormQuota(sessionInfo.user_group)(save(_))
+    else Right(DB.localTx(save(_)))
   }
 
   /**

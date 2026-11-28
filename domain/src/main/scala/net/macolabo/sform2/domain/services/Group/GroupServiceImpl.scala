@@ -8,6 +8,7 @@ import net.macolabo.sform2.domain.services.Group.get.GroupGetResponse
 import net.macolabo.sform2.domain.services.Group.insert.{GroupInsertAdminUserRequest, GroupInsertRequest, GroupInsertResponse}
 import net.macolabo.sform2.domain.services.Group.list.{GroupListResponse, GroupResponse}
 import net.macolabo.sform2.domain.services.Group.update.{GroupUpdateRequest, GroupUpdateResponse}
+import net.macolabo.sform2.domain.services.Group.usage.GroupUsageResponse
 import org.apache.shiro.authc.credential.DefaultPasswordService
 import org.pac4j.core.credentials.password.ShiroPasswordEncoder
 import scalikejdbc._
@@ -26,18 +27,22 @@ class GroupServiceImpl @Inject()(
   def getList: GroupListResponse = {
     DB.readOnly(implicit session => {
       val userCounts = groupDAO.countUsersByGroup()
+      val formCounts = groupDAO.countFormsByGroup()
       GroupListResponse(groupDAO.getList().map(g => GroupResponse(
         g.group_code,
         g.group_name,
         g.status,
         g.is_system,
-        userCounts.getOrElse(g.group_code.toLowerCase, 0)
+        userCounts.getOrElse(g.group_code.toLowerCase, 0),
+        g.max_users,
+        formCounts.getOrElse(g.group_code.toLowerCase, 0),
+        g.max_forms
       )))
     })
   }
 
   def get(groupCode: String): Option[GroupGetResponse] = {
-    groupDAO.get(groupCode).map(g => GroupGetResponse(g.group_code, g.group_name, g.status, g.is_system))
+    groupDAO.get(groupCode).map(g => GroupGetResponse(g.group_code, g.group_name, g.status, g.is_system, g.max_users, g.max_forms))
   }
 
   def insert(request: GroupInsertRequest, sessionInfo: SessionInfo): Either[GroupServiceError, GroupInsertResponse] = {
@@ -45,6 +50,7 @@ class GroupServiceImpl @Inject()(
       _ <- validateGroupCode(request.group_code)
       _ <- validateGroupName(request.group_name)
       _ <- validateStatus(request.status)
+      _ <- validateLimits(request.max_users, request.max_forms)
       _ <- validateAdminUser(request.admin_user)
       result <- insertGroupAndAdmin(request, sessionInfo)
     } yield result
@@ -65,6 +71,8 @@ class GroupServiceImpl @Inject()(
             request.group_name.trim,
             request.status,
             is_system = false,
+            request.max_users,
+            request.max_forms,
             sessionInfo.user_id,
             sessionInfo.user_id,
             now,
@@ -100,6 +108,7 @@ class GroupServiceImpl @Inject()(
     for {
       _ <- validateGroupName(request.group_name)
       _ <- validateStatus(request.status)
+      _ <- validateLimits(request.max_users, request.max_forms)
       result <- DB.localTx(implicit session => {
         groupDAO.get(request.group_code) match {
           case None => Left(GroupServiceError.NotFound)
@@ -109,6 +118,8 @@ class GroupServiceImpl @Inject()(
             groupDAO.update(g.copy(
               group_name = request.group_name.trim,
               status = request.status,
+              max_users = request.max_users,
+              max_forms = request.max_forms,
               modified_user = sessionInfo.user_id,
               modified = ZonedDateTime.now()
             ))
@@ -116,6 +127,17 @@ class GroupServiceImpl @Inject()(
         }
       })
     } yield result
+  }
+
+  def getUsage(groupCode: String): Option[GroupUsageResponse] = {
+    DB.readOnly(implicit session => {
+      groupDAO.get(groupCode).map(g => GroupUsageResponse(
+        groupDAO.countUsers(g.group_code),
+        g.max_users,
+        groupDAO.countForms(g.group_code),
+        g.max_forms
+      ))
+    })
   }
 
   def getActiveGroup(groupCode: String): Option[Group] = {
@@ -132,9 +154,18 @@ object GroupServiceImpl {
   // m_userinfo の first_name / last_name が varchar(30)
   private val MaxPersonNameLength = 30
   private val MaxEmailLength = 255
+  // routes の固定パス（/system/group/list）と衝突するもの。group_code は ci なので小文字で比較する
+  private val ReservedGroupCodes = Set("list", "new")
+  // 上限数として設定できる最大値（入力ミスで桁違いの値が入らないように）
+  val MaxLimit = 100000
 
   private[Group] def validateGroupCode(code: String): Either[GroupServiceError, Unit] =
-    if (GroupCodePattern.matches(code)) Right(()) else Left(GroupServiceError.InvalidGroupCode)
+    if (!GroupCodePattern.matches(code)) Left(GroupServiceError.InvalidGroupCode)
+    else if (ReservedGroupCodes.contains(code.toLowerCase)) Left(GroupServiceError.ReservedGroupCode)
+    else Right(())
+
+  private[Group] def validateLimits(limits: Option[Int]*): Either[GroupServiceError, Unit] =
+    if (limits.flatten.forall(l => l >= 0 && l <= MaxLimit)) Right(()) else Left(GroupServiceError.InvalidLimit)
 
   private[Group] def validateGroupName(name: String): Either[GroupServiceError, Unit] =
     if (name.trim.nonEmpty && name.trim.length <= MaxGroupNameLength) Right(()) else Left(GroupServiceError.InvalidGroupName)

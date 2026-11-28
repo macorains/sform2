@@ -13,7 +13,7 @@ import play.api.libs.json.Json._
 import play.api.mvc._
 import org.pac4j.core.profile.UserProfile
 import org.pac4j.play.scala.{Security, SecurityComponents}
-import play.api.libs.json.JsError
+import play.api.libs.json.{JsError, Json}
 
 import scala.jdk.CollectionConverters._
 import scala.concurrent.ExecutionContext
@@ -75,8 +75,10 @@ class FormController @Inject() (
             jsBody.validate[FormUpdateRequest].fold(
               errors => BadRequest(JsError.toJson(errors)),
               value => {
-                val result = formService.update(value, sessionInfo)
-                Ok(toJson(result))
+                formService.update(value, sessionInfo).fold(
+                  exceeded => Conflict(Json.obj("message" -> exceeded.code)),
+                  result => Ok(toJson(result))
+                )
               }
             )
           case None => BadRequest("Missing JSON")
@@ -98,8 +100,10 @@ class FormController @Inject() (
             jsBody.validate[FormUpdateRequest].fold(
               errors => BadRequest(JsError.toJson(errors)),
               value => {
-                val result = formService.insert(value, sessionInfo)
-                Ok(toJson(result))
+                formService.insert(value, sessionInfo).fold(
+                  exceeded => Conflict(Json.obj("message" -> exceeded.code)),
+                  result => Ok(toJson(result))
+                )
               }
             )
           case None => BadRequest("Missing JSON")

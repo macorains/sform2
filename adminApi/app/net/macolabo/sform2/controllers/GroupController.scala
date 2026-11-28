@@ -14,7 +14,7 @@ import play.api.mvc.{Action, AnyContent, Request, Result}
 import scala.concurrent.ExecutionContext
 
 /**
- * グループ管理（システム管理者専用）
+ * グループ管理（/system/group 配下はシステム管理者専用）と、ログイン中のグループの利用状況
  */
 class GroupController @Inject()(
   val controllerComponents: SecurityComponents,
@@ -25,6 +25,14 @@ class GroupController @Inject()(
 ) extends Security[UserProfile]
   with I18nSupport
   with SessionAuthentication {
+
+  // GET /group/usage（ログイン中のグループのユーザー数・フォーム数と上限）
+  def usage: Action[AnyContent] = Authenticated { implicit request =>
+    groupService.getUsage(SessionInfo(request.session).user_group) match {
+      case Some(usage) => Ok(Json.toJson(usage))
+      case None => errorResult(GroupServiceError.NotFound)
+    }
+  }
 
   // GET /system/group/list
   def getList: Action[AnyContent] = SystemAdminAuthenticated {
