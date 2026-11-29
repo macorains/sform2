@@ -3,7 +3,7 @@ package net.macolabo.sform2.domain.services.User
 import net.macolabo.sform2.domain.models.SessionInfo
 import net.macolabo.sform2.domain.models.daos.UserDAO
 import net.macolabo.sform2.domain.models.entity.user.User
-import net.macolabo.sform2.domain.services.Group.quota.{GroupQuotaExceeded, GroupQuotaService}
+import net.macolabo.sform2.domain.services.Group.quota.GroupQuotaService
 import org.apache.shiro.authc.credential.DefaultPasswordService
 import org.pac4j.core.credentials.password.ShiroPasswordEncoder
 
@@ -41,8 +41,8 @@ class UserServiceImpl @Inject() (
     userDAO.findByEmail(email, sessionInfo.user_group)
   }
 
-  def getList(sessionInfo: SessionInfo): UserListResponse = {
-    UserListResponse(userDAO.getList(sessionInfo.user_group).map(user => {
+  def getList(userGroup: String): UserListResponse = {
+    UserListResponse(userDAO.getList(userGroup).map(user => {
       UserResponse(
         user.id.toString,
         user.username,
@@ -66,7 +66,7 @@ class UserServiceImpl @Inject() (
    */
   def save(user: User): Future[User] = userDAO.save(user)
 
-  def save(userSaveRequest: UserSaveRequest, sessionInfo: SessionInfo): Future[Either[GroupQuotaExceeded, User]] = {
+  def save(userSaveRequest: UserSaveRequest, userGroup: String, operatorUserId: String): Future[Either[String, User]] = {
     val userId = userSaveRequest.userId.map(UUID.fromString).getOrElse(UUID.randomUUID())
     val encoder = new ShiroPasswordEncoder(new DefaultPasswordService)
     val password = userSaveRequest.userId
@@ -77,7 +77,7 @@ class UserServiceImpl @Inject() (
       id = userId,
       username = userSaveRequest.email,
       password = password,
-      user_group = Option(sessionInfo.user_group),
+      user_group = Option(userGroup),
       role = Option(userSaveRequest.role),
       first_name = Option(userSaveRequest.firstName),
       last_name = Option(userSaveRequest.lastName),
@@ -90,30 +90,49 @@ class UserServiceImpl @Inject() (
       modified = ZonedDateTime.now()
     )
 
-    if (userSaveRequest.userId.isDefined) {
+    val selfDemotion = userSaveRequest.userId.exists(_.trim.equalsIgnoreCase(operatorUserId)) &&
+      userSaveRequest.role != UserServiceImpl.RoleAdmin
+
+    if (selfDemotion) {
+      // 自分を管理者から外すと、他に管理者がいなければグループを管理できなくなる。
+      // 2人の管理者が同時に自分を降格して0人にならないよう、グループの行をロックして数えてから更新する
+      Future.successful(groupQuotaService.withGroupLock(userGroup) { implicit session =>
+        if (userDAO.countAdmins(userGroup, user.id.toString) == 0) Left(UserServiceImpl.CannotDemoteLastAdmin)
+        else {
+          userDAO.updateUser(user)
+          Right(user)
+        }
+      })
+    } else if (userSaveRequest.userId.isDefined) {
       save(user).map(Right(_))
     } else {
       // 新規作成はグループのユーザー数上限を確認し、同じトランザクションで登録する
-      Future.successful(groupQuotaService.withinUserQuota(sessionInfo.user_group) { implicit session =>
+      Future.successful(groupQuotaService.withinUserQuota(userGroup) { implicit session =>
         userDAO.create(user)
         user
-      })
+      }.left.map(_.code))
     }
   }
 
-  def checkSaveRequest(userSaveRequest: UserSaveRequest, sessionInfo: SessionInfo): Option[String] = {
+  def checkSaveRequest(userSaveRequest: UserSaveRequest, userGroup: String): Option[String] = {
     val targetInGroup = userSaveRequest.userId.forall(id =>
       Try(UUID.fromString(id)).toOption
         .flatMap(uuid => Await.result(userDAO.find(uuid), Duration.Inf))
-        .exists(_.user_group.exists(_.equalsIgnoreCase(sessionInfo.user_group)))
+        .exists(_.user_group.exists(_.equalsIgnoreCase(userGroup)))
     )
     if (!targetInGroup) Some("NOT_FOUND")
+    else if (!UserServiceImpl.Roles.contains(userSaveRequest.role)) Some("INVALID_ROLE")
     else if (userDAO.isEmailTaken(userSaveRequest.email, userSaveRequest.userId)) Some("ALREADY_EXISTS")
     else None
   }
 
-  def delete(userId: String, sessionInfo: SessionInfo): Unit = {
-    userDAO.delete(userId, sessionInfo.user_group)
+  def delete(userId: String, userGroup: String, operatorUserId: String): Option[String] = {
+    // 自分自身を削除すると、そのセッションのまま操作できなくなり、最後の管理者ならグループを管理できなくなる
+    if (userId.trim.equalsIgnoreCase(operatorUserId)) Some(UserServiceImpl.CannotDeleteSelf)
+    else {
+      userDAO.delete(userId, userGroup)
+      None
+    }
   }
 
   /**
@@ -123,4 +142,14 @@ class UserServiceImpl @Inject() (
   def checkAdminExists: Boolean = {
     !userDAO.countAdminUsers().equals(0)
   }
+}
+
+object UserServiceImpl {
+  /** 設定できるロール（admin: グループ管理者 / operator: 一般） */
+  val RoleAdmin = "admin"
+  val Roles: Set[String] = Set(RoleAdmin, "operator")
+
+  val CannotDemoteLastAdmin = "CANNOT_DEMOTE_LAST_ADMIN"
+
+  val CannotDeleteSelf = "CANNOT_DELETE_SELF"
 }

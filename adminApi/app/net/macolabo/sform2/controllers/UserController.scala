@@ -1,6 +1,7 @@
 package net.macolabo.sform2.controllers
 
 import net.macolabo.sform2.domain.services.Group.GroupService
+import net.macolabo.sform2.domain.services.Group.quota.GroupQuotaExceeded
 import javax.inject._
 import net.macolabo.sform2.domain.models.SessionInfo
 import net.macolabo.sform2.domain.services.User.{UserSaveRequest, UserService}
@@ -32,7 +33,7 @@ class UserController @Inject() (
   def getList: Action[AnyContent] = GroupAdminAuthenticated { implicit request =>
     Try(SessionInfo(request.session)) match {
       case Success(sessionInfo) =>
-        val res = userService.getList(sessionInfo)
+        val res = userService.getList(sessionInfo.user_group)
         Ok(Json.toJson(res))
       case Failure(e) =>
         Unauthorized(s"Session invalid. ${e.getMessage}")
@@ -49,12 +50,12 @@ class UserController @Inject() (
             jsBody.validate[UserSaveRequest].fold(
               errors => Future.successful(BadRequest(JsError.toJson(errors))),
               value => {
-                userService.checkSaveRequest(value, sessionInfo) match {
+                userService.checkSaveRequest(value, sessionInfo.user_group) match {
                   case Some("NOT_FOUND") => Future.successful(NotFound(Json.obj("message" -> "NOT_FOUND")))
                   case Some(code) => Future.successful(BadRequest(Json.obj("message" -> code)))
-                  case None => userService.save(value, sessionInfo).map {
+                  case None => userService.save(value, sessionInfo.user_group, sessionInfo.user_id).map {
                     case Right(_) => Ok
-                    case Left(exceeded) => Conflict(Json.obj("message" -> exceeded.code))
+                    case Left(code) => saveErrorResult(code)
                   }
                 }
               }
@@ -71,10 +72,17 @@ class UserController @Inject() (
   def delete(userId: String): Action[AnyContent] = GroupAdminAuthenticated { implicit request =>
     Try(SessionInfo(request.session)) match {
       case Success(sessionInfo) =>
-        userService.delete(userId, sessionInfo)
-        Ok
+        userService.delete(userId, sessionInfo.user_group, sessionInfo.user_id) match {
+          case Some(code) => BadRequest(Json.obj("message" -> code))
+          case None => Ok
+        }
       case Failure(e) =>
         Unauthorized(s"Session invalid. ${e.getMessage}")
     }
   }
+
+  // 上限超過は 409、それ以外（最後の管理者の降格など）は 400
+  private def saveErrorResult(code: String): Result =
+    if (code == GroupQuotaExceeded.Users.code) Conflict(Json.obj("message" -> code))
+    else BadRequest(Json.obj("message" -> code))
 }

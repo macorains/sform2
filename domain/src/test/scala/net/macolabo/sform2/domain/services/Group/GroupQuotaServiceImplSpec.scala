@@ -59,4 +59,12 @@ class GroupQuotaServiceImplSpec extends PlaySpec with SformTestHelper with Mocki
       new GroupQuotaServiceImpl(dao(None, Some(2), 0, 2)).withinFormQuota("acme")(_ => ()) mustBe Left(GroupQuotaExceeded.Forms)
     }
   }
+
+  "GroupQuotaService.withGroupLock" must {
+    "lock the group row and run the block" in {
+      val groupDAO = dao(None, None, 0, 0)
+      new GroupQuotaServiceImpl(groupDAO).withGroupLock("acme")(_ => 42) mustBe 42
+      verify(groupDAO).getForUpdate(eqTo("acme"))(any[DBSession])
+    }
+  }
 }

@@ -24,9 +24,13 @@
         </span>
       </template>
       <template #cell(actions)="row">
-        <BButton variant="primary" size="sm" @click="edit(row.item)">
+        <BButton variant="primary" size="sm" class="me-1" @click="edit(row.item)">
           <i class="bi bi-pencil"></i>
           編集
+        </BButton>
+        <BButton variant="outline-primary" size="sm" @click="manageUsers(row.item)">
+          <i class="bi bi-people"></i>
+          ユーザー
         </BButton>
       </template>
     </BTable>
@@ -53,11 +57,13 @@
 <script setup>
 import { BBadge, BButton, BModal, BSpinner, BTable } from "bootstrap-vue-3"
 import { computed, onMounted, ref } from "vue"
+import { useRouter } from "vue-router"
 import { useHttpRequest } from "@/composables/useHttpRequest.js"
 import GroupConfigEdit from "@/components/system/GroupConfigEdit.vue"
 import { GROUP_STATUS_ACTIVE, groupStatusOptions, usageText } from "@/components/system/groupMessages.js"
 
 const { requestGet, loading } = useHttpRequest()
+const router = useRouter()
 
 const editModalVisible = ref(false)
 const groupEditRef = ref(null)
@@ -85,6 +91,10 @@ const load = () => {
   requestGet('/system/group/list', response => {
     groupList.value = response.data.groups
   })
+}
+
+const manageUsers = (data) => {
+  router.push({ name: 'system_group_user', params: { group_code: data.group_code } })
 }
 
 const edit = (data) => {

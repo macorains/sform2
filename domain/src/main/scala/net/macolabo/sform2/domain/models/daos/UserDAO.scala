@@ -83,6 +83,17 @@ trait UserDAO {
    */
   def isEmailTaken(email: String, excludeUserId: Option[String])(implicit session: DBSession = AutoSession): Boolean
 
+  /**
+   * ユーザー更新（呼び出し側のトランザクションで行う。password が None ならパスワードは変更しない）
+   */
+  def updateUser(user: User)(implicit session: DBSession): Unit
+
+  /**
+   * グループの管理者（role = admin）の人数
+   * @param excludeUserId 数えないユーザー（降格しようとしているユーザー）
+   */
+  def countAdmins(userGroup: String, excludeUserId: String)(implicit session: DBSession): Int
+
   def getList(userGroup: String): List[User]
   def countAdminUsers() :Int
 }

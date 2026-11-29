@@ -234,46 +234,50 @@ class UserDAOImpl extends UserDAO {
 
   private def update(user: User): Future[User] = {
     DB localTx { implicit l =>
-      user.password.map(password => {
-        withSQL {
-          val u = User.column
-          QueryDSL.update(User).set(
-            u.username -> user.username,
-            u.user_group -> user.user_group,
-            u.password -> password,
-            u.first_name -> user.first_name,
-            u.last_name -> user.last_name,
-            u.email -> user.email,
-            u.avatar_url -> user.avatar_url,
-            u.activated -> user.activated,
-            u.deletable -> user.deletable,
-            u.role -> user.role,
-            u.modified -> ZonedDateTime.now()
-          )
-            .where
-            .eq(u.id, user.id.toString)
-        }.update().apply()
-      }).getOrElse({
-        withSQL {
-          val u = User.column
-          QueryDSL.update(User).set(
-            u.username -> user.username,
-            u.user_group -> user.user_group,
-            u.first_name -> user.first_name,
-            u.last_name -> user.last_name,
-            u.email -> user.email,
-            u.avatar_url -> user.avatar_url,
-            u.activated -> user.activated,
-            u.deletable -> user.deletable,
-            u.role -> user.role,
-            u.modified -> ZonedDateTime.now()
-          )
-            .where
-            .eq(u.id, user.id.toString)
-        }.update().apply()
-      })
+      updateUser(user)
       Future.successful(user)
     }
+  }
+
+  def updateUser(user: User)(implicit session: DBSession): Unit = {
+    user.password.map(password => {
+      withSQL {
+        val u = User.column
+        QueryDSL.update(User).set(
+          u.username -> user.username,
+          u.user_group -> user.user_group,
+          u.password -> password,
+          u.first_name -> user.first_name,
+          u.last_name -> user.last_name,
+          u.email -> user.email,
+          u.avatar_url -> user.avatar_url,
+          u.activated -> user.activated,
+          u.deletable -> user.deletable,
+          u.role -> user.role,
+          u.modified -> ZonedDateTime.now()
+        )
+          .where
+          .eq(u.id, user.id.toString)
+      }.update().apply()
+    }).getOrElse({
+      withSQL {
+        val u = User.column
+        QueryDSL.update(User).set(
+          u.username -> user.username,
+          u.user_group -> user.user_group,
+          u.first_name -> user.first_name,
+          u.last_name -> user.last_name,
+          u.email -> user.email,
+          u.avatar_url -> user.avatar_url,
+          u.activated -> user.activated,
+          u.deletable -> user.deletable,
+          u.role -> user.role,
+          u.modified -> ZonedDateTime.now()
+        )
+          .where
+          .eq(u.id, user.id.toString)
+      }.update().apply()
+    })
   }
 
   def create(user: User)(implicit session: DBSession): Unit = {
@@ -345,6 +349,20 @@ class UserDAOImpl extends UserDAO {
           )
         )
     ).map(rs => rs.int(1)).single().apply().exists(_ > 0)
+  }
+
+  def countAdmins(userGroup: String, excludeUserId: String)(implicit session: DBSession): Int = {
+    val u = User.syntax("u")
+    withSQL(
+      select(count)
+        .from(User as u)
+        .where
+        .eq(u.user_group, userGroup)
+        .and
+        .eq(u.role, "admin")
+        .and
+        .ne(u.id, excludeUserId)
+    ).map(rs => rs.int(1)).single().apply().getOrElse(0)
   }
 
   def countAdminUsers() :Int = {

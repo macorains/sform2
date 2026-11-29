@@ -5,6 +5,10 @@ const errorMessages = {
     USER_LIMIT_EXCEEDED: 'グループのユーザー数が上限に達しているため、ユーザーを追加できません',
     FORM_LIMIT_EXCEEDED: 'グループのフォーム数が上限に達しているため、フォームを作成できません',
     ALREADY_EXISTS: '既に登録されているメールアドレスです',
+    INVALID_ROLE: 'ロールが不正です',
+    CANNOT_DELETE_SELF: '自分自身は削除できません',
+    CANNOT_DEMOTE_LAST_ADMIN: 'グループの管理者があなただけのため、管理者以外のロールに変更できません。先に他の管理者を登録してください',
+    NOT_FOUND: '対象が見つかりません（他のグループに属しているか、削除されています）',
     FORBIDDEN: 'この操作を行う権限がありません'
 }
 

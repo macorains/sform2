@@ -16,4 +16,10 @@ trait GroupQuotaService {
 
   /** フォーム数が上限未満なら、同じトランザクションで block を実行する */
   def withinFormQuota[T](groupCode: String)(block: DBSession => T): Either[GroupQuotaExceeded, T]
+
+  /**
+   * グループの行をロックしたトランザクションで block を実行する
+   * （グループ内の件数を確認してから更新する処理を、同時リクエストに対して直列化するため）
+   */
+  def withGroupLock[T](groupCode: String)(block: DBSession => T): T
 }

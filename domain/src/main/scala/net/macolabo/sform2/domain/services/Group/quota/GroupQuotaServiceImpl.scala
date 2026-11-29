@@ -14,6 +14,13 @@ class GroupQuotaServiceImpl @Inject()(groupDAO: GroupDAO) extends GroupQuotaServ
   def withinFormQuota[T](groupCode: String)(block: DBSession => T): Either[GroupQuotaExceeded, T] =
     withinQuota(groupCode, _.max_forms, groupDAO.countForms(_)(_), GroupQuotaExceeded.Forms)(block)
 
+  def withGroupLock[T](groupCode: String)(block: DBSession => T): T = {
+    DB.localTx(implicit session => {
+      groupDAO.getForUpdate(groupCode)
+      block(session)
+    })
+  }
+
   private def withinQuota[T](
     groupCode: String,
     limitOf: Group => Option[Int],

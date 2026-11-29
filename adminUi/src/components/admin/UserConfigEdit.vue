@@ -56,12 +56,14 @@
     </BRow>
     <BRow>
       <BCol>
-        <BFormGroup label="ロール" label-for="role" label-cols="2">
+        <BFormGroup label="ロール" label-for="role" label-cols="2"
+                    :description="roleLocked ? 'グループの管理者があなただけのため、ロールは変更できません。' : ''">
           <BFormSelect
               id="role"
               v-model="userData.role"
               :options= "roleOptions"
               :state="userDataRoleState"
+              :disabled="roleLocked"
               required
               @input="validateUserDataRoleState"
           />
@@ -83,7 +85,9 @@ const showError = inject("showError")
 
 const emit = defineEmits(['load', 'checkExists']);
 const props = defineProps({
-  emailCheckResult: Boolean
+  emailCheckResult: Boolean,
+  // 保存先。システム管理者が他グループのユーザーを編集する場合は /system/group/<group_code>/user
+  apiBase: { type: String, default: '/user' }
 })
 
 const userData = reactive({
@@ -92,6 +96,8 @@ const userData = reactive({
   email: '',
   role: ''
 })
+
+const roleLocked = ref(false)
 
 const errorMessage = reactive({
   email: ''
@@ -140,7 +146,9 @@ const checkEmail = (data) => {
   }
 }
 
-const loadUser = (data) => {
+// options.roleLocked: グループ最後の管理者が自分自身を編集する場合に true
+const loadUser = (data, options = {}) => {
+  roleLocked.value = options.roleLocked === true
   userData.user_id = data.id
   userData.user_group = data.user_group
   userData.first_name = data.first_name
@@ -151,7 +159,7 @@ const loadUser = (data) => {
   userData.avatar_url = data.avatar_url
 }
 const saveUser = () => {
-  requestPost('/user', userData, response => {
+  requestPost(props.apiBase, userData, response => {
     emit('load')
   }, error => {
     showError(toMessage(error))
@@ -159,6 +167,7 @@ const saveUser = () => {
 }
 
 const clearModal = () => {
+  roleLocked.value = false
   userData.user_id = ''
   userData.user_group = ''
   userData.first_name = ''

@@ -5,14 +5,15 @@ import { useHttpRequest } from "@/composables/useHttpRequest.js"
  * ログイン中のグループの利用状況（ユーザー数・フォーム数と上限）。
  * 上限（max_*）が null の場合は無制限。
  * 上限の最終的な判定は adminApi が行う（ここでの判定はボタンの無効化と表示のため）。
+ * url はシステム管理者が他グループを見る場合に指定する（関数なら取得のたびに評価する）。
  */
-export function useGroupUsage() {
+export function useGroupUsage(url = '/group/usage') {
     const { requestGet } = useHttpRequest()
     const usage = ref(null)
 
     const loadUsage = () => {
         // 取得に失敗しても画面の操作は妨げない（作成時に API 側で上限を確認する）
-        requestGet('/group/usage', response => {
+        requestGet(typeof url === 'function' ? url() : url, response => {
             usage.value = response.data
         }, () => {})
     }

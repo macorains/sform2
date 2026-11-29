@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
 import AdminView from '../views/AdminView.vue'
 import SystemView from '../views/SystemView.vue'
+import SystemGroupUserView from '../views/SystemGroupUserView.vue'
 import FormView from '../views/FormView.vue'
 import FormDetailView from '../views/FormDetailView.vue'
 import LoginView from '../views/LoginView.vue'
@@ -32,6 +33,12 @@ const router = createRouter({
       path: '/system',
       name: 'system',
       component: SystemView,
+      meta: { requiresSystemAdmin: true }
+    },
+    {
+      path: '/system/group/:group_code/user',
+      name: 'system_group_user',
+      component: SystemGroupUserView,
       meta: { requiresSystemAdmin: true }
     },
     {

@@ -161,6 +161,16 @@ vendor/bin/phpunit --group known-bug    # 既知の不具合を記録したテ�
   消さない。超過時は 409 + `{"message":"USER_LIMIT_EXCEEDED" | "FORM_LIMIT_EXCEEDED"}`。現在数と上限は
   `GET /group/usage`（adminUi の `composables/useGroupUsage.js`）。
 - グループコード `list` / `new` は `/system/group/*` のルートと衝突するため予約語。
+- システム管理者は `/system/group/:group_code/user`（`SystemUserController`、管理画面は
+  `/system/group/:group_code/user`）で任意のグループ（停止中も含む）のユーザーを管理できる。グループ管理者用の
+  `/user` と同じ `UserService` を対象グループを明示して呼ぶので、チェック内容（メールアドレスの一意・上限数・
+  他グループのユーザーの付け替え防止・ロールは admin / operator のみ）は共通。UserService の
+  `getList` / `save` / `checkSaveRequest` / `delete` は SessionInfo ではなく対象のグループコードを受け取る。
+- 自分自身のユーザーは削除できない（`UserService.delete` が `CANNOT_DELETE_SELF` を返し、API は 400）。
+- グループ最後の管理者は自分自身を admin 以外に変更できない（`UserService.save` が `CANNOT_DEMOTE_LAST_ADMIN`、
+  API は 400）。同時に降格して 0 人にならないよう、`GroupQuotaService.withGroupLock` でグループ行をロックして
+  他の管理者数（`UserDAO.countAdmins`）を数えてから、同じトランザクションで `UserDAO.updateUser` する。
+  他の管理者による降格・削除は制限していない。
 
 ## 既知の注意点（Known gotchas）
 
