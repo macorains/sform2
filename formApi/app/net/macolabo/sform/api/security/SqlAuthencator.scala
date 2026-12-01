@@ -1,7 +1,7 @@
 package net.macolabo.sform.api.security
 
 import com.google.inject.Inject
-import net.macolabo.sform2.domain.models.daos.ApiTokenDAO
+import net.macolabo.sform2.domain.models.daos.{ApiTokenDAO, GroupDAO}
 import net.macolabo.sform2.domain.services.User.ApiUserProfileService
 import org.apache.shiro.authc.credential.DefaultPasswordService
 import org.pac4j.core.context.{CallContext, WebContext}
@@ -14,7 +14,8 @@ import org.pac4j.core.exception.CredentialsException
 import java.util.Optional
 
 class SqlAuthencator @Inject() (
-  apiTokenDAO: ApiTokenDAO
+  apiTokenDAO: ApiTokenDAO,
+  groupDAO: GroupDAO
 )(implicit ec: DatabaseExecutionContext)  extends Authenticator {
 
   @Override
@@ -26,6 +27,13 @@ class SqlAuthencator @Inject() (
     val userProfileService = new ApiUserProfileService(apiTokenDAO)(profile_fields, new ShiroPasswordEncoder(new DefaultPasswordService))
 
     // DBテーブル名はsetUsersTableで変更可能
-    userProfileService.validate(context, cred)
+    val result = userProfileService.validate(context, cred)
+
+    // 停止中（または未登録）のグループには JWT を発行しない
+    val userGroup = Option(cred.getUserProfile).flatMap(p => Option(p.getAttribute("user_group"))).map(_.toString)
+    if (!userGroup.flatMap(g => groupDAO.get(g)).exists(_.isActive)) {
+      throw new CredentialsException("Group is not active")
+    }
+    result
   }
 }

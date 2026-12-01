@@ -3,7 +3,7 @@ package net.macolabo.sform.api.modules
 import org.apache.pekko.actor.ActorSystem
 import com.google.inject.{AbstractModule, Provides}
 import net.codingwell.scalaguice.ScalaModule
-import net.macolabo.sform2.domain.models.daos.ApiTokenDAOImpl
+import net.macolabo.sform2.domain.models.daos.{ApiTokenDAOImpl, GroupDAOImpl}
 import net.macolabo.sform.api.security.{DatabaseExecutionContext, DemoHttpActionAdapter, SqlAuthencator}
 import org.pac4j.core.client.Clients
 import org.pac4j.core.client.direct.AnonymousClient
@@ -65,7 +65,7 @@ class SecurityModule(environment: Environment, configuration: Configuration) ext
   def provideDirectFormClient: DirectFormClient = {
     val apiTokenDAO = new ApiTokenDAOImpl()
     val client = new DirectFormClient()
-    client.setAuthenticator(new SqlAuthencator(apiTokenDAO))
+    client.setAuthenticator(new SqlAuthencator(apiTokenDAO, new GroupDAOImpl()))
     client
   }
 

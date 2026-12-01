@@ -14,6 +14,9 @@
             <li class="nav-item" v-if="auth.isAdmin">
               <RouterLink class="nav-link" active-class="active" to="/admin">管理</RouterLink>
             </li>
+            <li class="nav-item" v-if="auth.isSystemAdmin">
+              <RouterLink class="nav-link" active-class="active" to="/system">システム管理</RouterLink>
+            </li>
             <li class="nav-item">
               <RouterLink class="nav-link" active-class="active" to="/logout">ログアウト</RouterLink>
             </li>

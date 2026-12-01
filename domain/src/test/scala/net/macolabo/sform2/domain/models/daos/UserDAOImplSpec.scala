@@ -137,4 +137,34 @@ class UserDAOImplSpec extends FixtureAnyFlatSpec  with GuiceOneServerPerSuite wi
       )
     }.update().apply()
   }
+
+  // isEmailTaken
+  it should "detect email addresses used in any group" in { implicit session =>
+    val userDAO = new UserDAOImpl()
+    val id = UUID.randomUUID()
+    userDAO.create(User(id, "taken-spec@example.com", Some("x"), Some("other-group"), Some("operator"),
+      None, None, None, Some("taken-spec-mail@example.com"), None, activated = false, deletable = true,
+      java.time.ZonedDateTime.now(), java.time.ZonedDateTime.now()))
+
+    assert(userDAO.isEmailTaken("taken-spec@example.com", None))
+    assert(userDAO.isEmailTaken("taken-spec-mail@example.com", None))
+    assert(!userDAO.isEmailTaken("taken-spec@example.com", Some(id.toString)))
+    assert(!userDAO.isEmailTaken("free-spec@example.com", None))
+  }
+
+  // countAdmins / updateUser
+  it should "count admins of a group excluding a user, and update a user in the caller's session" in { implicit session =>
+    val userDAO = new UserDAOImpl()
+    val now = java.time.ZonedDateTime.now()
+    def user(role: String) = User(UUID.randomUUID(), s"${UUID.randomUUID()}@example.com", Some("x"), Some("admins-spec"), Some(role),
+      None, None, None, None, None, activated = false, deletable = true, now, now)
+    val admin1 = user("admin")
+    val admin2 = user("admin")
+    Seq(admin1, admin2, user("operator")).foreach(userDAO.create)
+
+    assert(userDAO.countAdmins("ADMINS-SPEC", admin1.id.toString) == 1)
+    userDAO.updateUser(admin2.copy(role = Some("operator"), password = None))
+    assert(userDAO.countAdmins("admins-spec", admin1.id.toString) == 0)
+    assert(userDAO.countAdmins("admins-spec", "nobody") == 1)
+  }
 }

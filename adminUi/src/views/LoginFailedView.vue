@@ -9,7 +9,7 @@
           <BCard class="text-center">
             <i class="bi bi-exclamation-circle feature-icon text-danger" aria-hidden="true"></i>
             <p class="text-secondary mt-3 mb-4">
-              SFormに登録されていないユーザーです。ログインが必要な場合はグループ管理者にお問い合わせください。
+              SFormに登録されていないユーザーか、所属グループが利用停止中です。ログインが必要な場合はグループ管理者にお問い合わせください。
             </p>
             <BButton variant="primary" size="lg" class="w-100" @click="onBack">ログイン画面に戻る</BButton>
           </BCard>

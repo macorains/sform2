@@ -17,7 +17,8 @@ export const useAuthStore = defineStore('auth', {
   }),
   getters: {
     isAuthenticated: (state) => state.status === 'authenticated',
-    isAdmin: (state) => state.user?.is_admin === true
+    isAdmin: (state) => state.user?.is_admin === true,
+    isSystemAdmin: (state) => state.user?.is_system_admin === true
   },
   actions: {
     ensureLoaded() {

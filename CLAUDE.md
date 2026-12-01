@@ -113,7 +113,10 @@ vendor/bin/phpunit --group known-bug    # 既知の不具合を記録したテ�
   いる。アプリごとに方式が異なる点に注意:
   - `adminApi`: ログインは `OidcClient`（Google OIDC、`/oidc`）。ログイン後の状態は Play のセッション
     Cookie（HttpOnly / SameSite=Lax、`user_id`/`user_group`/`user_role` のみ）だけで管理し、各 API は
-    `controllers/SessionAuthentication.scala` の `Authenticated`（セッション不備なら 401）で保護する。
+    `controllers/SessionAuthentication.scala` の `Authenticated`（セッション不備・所属グループ停止なら 401）、
+    `GroupAdminAuthenticated`（role = admin、不足なら 403）、`SystemAdminAuthenticated`（システム管理
+    グループの admin）のいずれかで保護する。グループの有効判定はリクエストごとに `m_group` を引くため、
+    `SessionAuthentication` を mix-in するコントローラは `val groupService: GroupService` を注入すること。
     JWT/`HeaderClient` は使わない。Cookie 認証なので CSRF 対策（`X-Requested-With` ヘッダー必須 +
     CORS の `allowedOrigins` + `bypassCorsTrustedOrigins = false`）を崩さないこと。管理画面と
     adminApi は same-site に配置する必要がある。
@@ -140,6 +143,34 @@ vendor/bin/phpunit --group known-bug    # 既知の不具合を記録したテ�
   セルといったフォームのクライアント側フローを、`formApi` への AJAX 通信で処理する。
 - このリポジトリ内に vendored されている `wordpress/` をホスト WP 環境として、そこに対してプラグ
   インの動作確認を行う。ただし WP コア自体はプロジェクトのコードではない。
+
+### グループ（テナント）
+
+- `m_group`（evolution 7）がグループのマスタ。`group_code` は各テーブルの `user_group` と同じ値で、
+  `d_apitoken` や WP プラグインの設定値にもなるため作成後は変更しない。`m_userinfo.user_group` などが
+  大文字小文字を区別しない照合順序のため、`group_code` も ci（`Admin` と `admin` は同一）。
+- `is_system = 1` のグループ（既存の `Admin`）の admin ロールがシステム管理者で、`/system/group/*` と
+  管理画面の `/system` でグループの作成・編集・停止を行う。停止したグループは adminApi へのログイン・
+  API 呼び出しと、formApi の `/signin`（JWT 発行）が拒否される。
+- ログインはメールアドレスだけでユーザーを特定するため、メールアドレスはグループをまたいで一意
+  （`UserDAO.isEmailTaken`）。
+- 上限数は `m_group.max_users` / `max_forms`（evolution 8、NULL は無制限）。ユーザー・フォームを新規作成する
+  処理は `GroupQuotaService.withinUserQuota` / `withinFormQuota` の block 内で、渡された DBSession を使って
+  行うこと（グループ行を `FOR UPDATE` でロックしてから件数を数えるので、同時作成でも上限を超えない）。
+  `FormDAO.update` は `id` が無いと新規作成になるため、`/form` からの保存も上限の対象。上限を下げても既存データは
+  消さない。超過時は 409 + `{"message":"USER_LIMIT_EXCEEDED" | "FORM_LIMIT_EXCEEDED"}`。現在数と上限は
+  `GET /group/usage`（adminUi の `composables/useGroupUsage.js`）。
+- グループコード `list` / `new` は `/system/group/*` のルートと衝突するため予約語。
+- システム管理者は `/system/group/:group_code/user`（`SystemUserController`、管理画面は
+  `/system/group/:group_code/user`）で任意のグループ（停止中も含む）のユーザーを管理できる。グループ管理者用の
+  `/user` と同じ `UserService` を対象グループを明示して呼ぶので、チェック内容（メールアドレスの一意・上限数・
+  他グループのユーザーの付け替え防止・ロールは admin / operator のみ）は共通。UserService の
+  `getList` / `save` / `checkSaveRequest` / `delete` は SessionInfo ではなく対象のグループコードを受け取る。
+- 自分自身のユーザーは削除できない（`UserService.delete` が `CANNOT_DELETE_SELF` を返し、API は 400）。
+- グループ最後の管理者は自分自身を admin 以外に変更できない（`UserService.save` が `CANNOT_DEMOTE_LAST_ADMIN`、
+  API は 400）。同時に降格して 0 人にならないよう、`GroupQuotaService.withGroupLock` でグループ行をロックして
+  他の管理者数（`UserDAO.countAdmins`）を数えてから、同じトランザクションで `UserDAO.updateUser` する。
+  他の管理者による降格・削除は制限していない。
 
 ## 既知の注意点（Known gotchas）
 

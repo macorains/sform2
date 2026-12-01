@@ -38,6 +38,19 @@ POST /user @net.macolabo.sform2.controllers.UserController.save()
 DELETE /user/:user_id @net.macolabo.sform2.controllers.UserController.delete(user_id: String)
 
 
+# group
+GET /group/usage @net.macolabo.sform2.controllers.GroupController.usage()
+
+# group（システム管理者専用）
+GET /system/group/list @net.macolabo.sform2.controllers.GroupController.getList()
+GET /system/group/:group_code @net.macolabo.sform2.controllers.GroupController.get(group_code: String)
+POST /system/group/new @net.macolabo.sform2.controllers.GroupController.create()
+POST /system/group @net.macolabo.sform2.controllers.GroupController.save()
+GET /system/group/:group_code/usage @net.macolabo.sform2.controllers.SystemUserController.usage(group_code: String)
+GET /system/group/:group_code/user @net.macolabo.sform2.controllers.SystemUserController.getList(group_code: String)
+POST /system/group/:group_code/user @net.macolabo.sform2.controllers.SystemUserController.save(group_code: String)
+DELETE /system/group/:group_code/user/:user_id @net.macolabo.sform2.controllers.SystemUserController.delete(group_code: String, user_id: String)
+
 # adminExistsCheck
 GET /adminExistsCheck @net.macolabo.sform2.controllers.AdminExistsCheckController.check()
 OPTIONS / @net.macolabo.sform2.controllers.ApplicationController.rootOptions()

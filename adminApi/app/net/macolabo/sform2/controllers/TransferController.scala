@@ -1,5 +1,6 @@
 package net.macolabo.sform2.controllers
 
+import net.macolabo.sform2.domain.services.Group.GroupService
 import net.macolabo.sform2.domain.models.SessionInfo
 import net.macolabo.sform2.domain.models.entity.CryptoConfig
 
@@ -25,7 +26,8 @@ class TransferController @Inject() (
   transferService: TransferService,
   transferConfigService: TransferConfigService,
   salesforceConnectionService: SalesforceConnectionService,
-  configuration: Configuration
+  configuration: Configuration,
+  val groupService: GroupService
 )(
   implicit
   webJarsUtil: WebJarsUtil,
