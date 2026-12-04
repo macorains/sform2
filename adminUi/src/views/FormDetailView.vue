@@ -5,154 +5,191 @@
       <BBreadcrumbItem href="/form">フォーム</BBreadcrumbItem>
       <BBreadcrumbItem active>{{ form.name }}</BBreadcrumbItem>
     </BBreadcrumb>
-    <BFormGroup
-        id="formStatusGroup"
-        label-for="formStatus"
-        label="ステータス"
-        label-cols="3"
-    >
-      <BFormRadioGroup
-          id="formStatus"
-          v-model.number="form.status"
-          type="number"
-          name="status"
-          :options="formStatusOptions"
-      />
-    </BFormGroup>
-    <BFormGroup
-        id="formNameGroup"
-        label-for="formName"
-        label="フォーム名"
-        label-cols="3"
-    >
-      <BFormInput
-          id="formName"
-          v-model="form.name"
-          type="text"
-          :state="formDataNameState"
-          required
-          @input="validateFormDataNameState"
-      />
-      <BFormInvalidFeedback>入力してください。</BFormInvalidFeedback>
-    </BFormGroup>
-    <BFormGroup
-        id="formTitleGroup"
-        label-for="formTitle"
-        label="画面に表示するフォームのタイトル"
-        label-cols="3"
-    >
-      <BFormInput
-          id="formTitle"
-          v-model="form.title"
-          type="text"
-          :state="formDataTitleState"
-          required
-          @input="validateFormDataTitleState"
-      />
-      <BFormInvalidFeedback>入力してください。</BFormInvalidFeedback>
-    </BFormGroup>
-    <BFormGroup
-        id="urlAfterCancelGroup"
-        label-for="urlAfterCancel"
-        label="フォーム入力キャンセル時に開くページのURL"
-        label-cols="3"
-    >
-      <BFormInput
-          id="urlAfterCancel"
-          v-model="form.cancel_url"
-          type="text"
-          :state="formDataCancelUrlState"
-          required
-          @input="validateFormDataCancelUrlState"
-      />
-      <BFormInvalidFeedback>{{ errorMessage.cancel_url }}</BFormInvalidFeedback>
-    </BFormGroup>
-    <BFormGroup
-        id="urlAfterCompleteGroup"
-        label-for="urlAfterComplete"
-        label="フォーム入力完了後に開くページのURL"
-        label-cols="3"
-    >
-      <BFormInput
-          id="urlAfterComplete"
-          v-model="form.complete_url"
-          type="text"
-          :state="formDataCompleteUrlState"
-          required
-          @input="validateFormDataCompleteUrlState"
-      />
-      <BFormInvalidFeedback>{{ errorMessage.complete_url }}</BFormInvalidFeedback>
-    </BFormGroup>
-    <BFormGroup
-        id="formInputHeaderGroup"
-        label-for="formInputHeader"
-        label="フォーム入力画面上部の文言"
-        label-cols="3"
-    >
-      <BFormTextarea
-          id="formInputHeader"
-          v-model="form.input_header"
-          :rows="3"
-          :max-rows="10"
-          :state="formDataInputHeaderState"
-          required
-          @input="validateFormDataInputHeaderState"
-      />
-      <BFormInvalidFeedback>入力してください。</BFormInvalidFeedback>
-    </BFormGroup>
-    <BFormGroup
-        id="formConfirmHeaderGroup"
-        label-for="formConfirmHeader"
-        label="フォーム入力後確認画面上部の文言"
-        label-cols="3"
-    >
-      <BFormTextarea
-          id="formConfirmHeader"
-          v-model="form.confirm_header"
-          :rows="3"
-          :max-rows="10"
-          :state="formDataConfirmHeaderState"
-          required
-          @input="validateFormDataConfirmHeaderState"
-      />
-      <BFormInvalidFeedback>入力してください。</BFormInvalidFeedback>
-    </BFormGroup>
-    <BFormGroup
-        id="formCompleteTextGroup"
-        label-for="formCompleteText"
-        label="フォーム確認後に表示する文言"
-        label-cols="3"
-    >
-      <BFormTextarea
-          id="formCompleteText"
-          v-model="form.complete_text"
-          :rows="3"
-          :max-rows="10"
-          :state="formDataCompleteTextState"
-          required
-          @input="validateFormDataCompleteTextState"
-      />
-      <BFormInvalidFeedback>入力してください。</BFormInvalidFeedback>
-    </BFormGroup>
-    <BFormGroup
-        id="formStopTextGroup"
-        label-for="formStopText"
-        label="フォーム休止時に表示する文言"
-        label-cols="3"
-    >
-      <BFormTextarea
-          id="formStopText"
-          v-model="form.close_text"
-          :rows="3"
-          :max-rows="10"
-          :state="formDataCloseTextState"
-          required
-          @input="validateFormDataCloseTextState"
-      />
-      <BFormInvalidFeedback>入力してください。</BFormInvalidFeedback>
-    </BFormGroup>
-    <ColumnList ref="columnListRef" @update-column="updateColumn" v-if="form"/>
-    <TransferTaskList ref="transferTaskListRef" @update-transfer-tasks="updateTransferTasks" />
+    <BCard no-body>
+      <!-- ColumnList / TransferTaskList は ref 経由で load() するため lazy にしないこと -->
+      <BTabs card class="form-detail-tabs" v-model="activeTabIndex">
+        <BTab>
+          <template #title>
+            <i class="bi bi-gear me-1" aria-hidden="true"></i>メイン
+            <i v-if="tabInvalid.main" class="bi bi-exclamation-circle-fill text-danger ms-1" title="入力エラーがあります"></i>
+          </template>
+          <BFormGroup
+              id="formStatusGroup"
+              label-for="formStatus"
+              label="ステータス"
+              label-cols="3"
+          >
+            <BFormRadioGroup
+                id="formStatus"
+                v-model.number="form.status"
+                type="number"
+                name="status"
+                :options="formStatusOptions"
+            />
+          </BFormGroup>
+          <BFormGroup
+              id="formNameGroup"
+              label-for="formName"
+              label="フォーム名"
+              label-cols="3"
+          >
+            <BFormInput
+                id="formName"
+                v-model="form.name"
+                type="text"
+                :state="formDataNameState"
+                required
+            />
+            <BFormInvalidFeedback>入力してください。</BFormInvalidFeedback>
+          </BFormGroup>
+          <BFormGroup
+              id="formTitleGroup"
+              label-for="formTitle"
+              label="画面に表示するフォームのタイトル"
+              label-cols="3"
+          >
+            <BFormInput
+                id="formTitle"
+                v-model="form.title"
+                type="text"
+                :state="formDataTitleState"
+                required
+            />
+            <BFormInvalidFeedback>入力してください。</BFormInvalidFeedback>
+          </BFormGroup>
+          <BFormGroup
+              id="formStopTextGroup"
+              label-for="formStopText"
+              label="フォーム休止時に表示する文言"
+              label-cols="3"
+          >
+            <BFormTextarea
+                id="formStopText"
+                v-model="form.close_text"
+                :rows="3"
+                :max-rows="10"
+                :state="formDataCloseTextState"
+                required
+            />
+            <BFormInvalidFeedback>入力してください。</BFormInvalidFeedback>
+          </BFormGroup>
+        </BTab>
+
+        <BTab>
+          <template #title>
+            <i class="bi bi-list-ul me-1" aria-hidden="true"></i>フォーム項目
+          </template>
+          <ColumnList ref="columnListRef" @update-column="updateColumn"/>
+        </BTab>
+
+        <BTab>
+          <template #title>
+            <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>入力画面
+            <i v-if="tabInvalid.input" class="bi bi-exclamation-circle-fill text-danger ms-1" title="入力エラーがあります"></i>
+          </template>
+          <BFormGroup
+              id="formInputHeaderGroup"
+              label-for="formInputHeader"
+              label="入力画面上部の文言"
+              label-cols="3"
+          >
+            <BFormTextarea
+                id="formInputHeader"
+                v-model="form.input_header"
+                :rows="3"
+                :max-rows="10"
+                :state="formDataInputHeaderState"
+                required
+            />
+            <BFormInvalidFeedback>入力してください。</BFormInvalidFeedback>
+          </BFormGroup>
+          <BFormGroup
+              id="urlAfterCancelGroup"
+              label-for="urlAfterCancel"
+              label="キャンセル時に開くページのURL"
+              label-cols="3"
+          >
+            <BFormInput
+                id="urlAfterCancel"
+                v-model="form.cancel_url"
+                type="text"
+                :state="formDataCancelUrlState"
+                required
+            />
+            <BFormInvalidFeedback>{{ cancelUrlError }}</BFormInvalidFeedback>
+          </BFormGroup>
+        </BTab>
+
+        <BTab>
+          <template #title>
+            <i class="bi bi-check2-square me-1" aria-hidden="true"></i>確認画面
+            <i v-if="tabInvalid.confirm" class="bi bi-exclamation-circle-fill text-danger ms-1" title="入力エラーがあります"></i>
+          </template>
+          <BFormGroup
+              id="formConfirmHeaderGroup"
+              label-for="formConfirmHeader"
+              label="確認画面上部の文言"
+              label-cols="3"
+          >
+            <BFormTextarea
+                id="formConfirmHeader"
+                v-model="form.confirm_header"
+                :rows="3"
+                :max-rows="10"
+                :state="formDataConfirmHeaderState"
+                required
+            />
+            <BFormInvalidFeedback>入力してください。</BFormInvalidFeedback>
+          </BFormGroup>
+        </BTab>
+
+        <BTab>
+          <template #title>
+            <i class="bi bi-flag me-1" aria-hidden="true"></i>完了画面
+            <i v-if="tabInvalid.complete" class="bi bi-exclamation-circle-fill text-danger ms-1" title="入力エラーがあります"></i>
+          </template>
+          <BFormGroup
+              id="formCompleteTextGroup"
+              label-for="formCompleteText"
+              label="完了画面に表示する文言"
+              label-cols="3"
+          >
+            <BFormTextarea
+                id="formCompleteText"
+                v-model="form.complete_text"
+                :rows="3"
+                :max-rows="10"
+                :state="formDataCompleteTextState"
+                required
+            />
+            <BFormInvalidFeedback>入力してください。</BFormInvalidFeedback>
+          </BFormGroup>
+          <BFormGroup
+              id="urlAfterCompleteGroup"
+              label-for="urlAfterComplete"
+              label="完了後に開くページのURL"
+              label-cols="3"
+          >
+            <BFormInput
+                id="urlAfterComplete"
+                v-model="form.complete_url"
+                type="text"
+                :state="formDataCompleteUrlState"
+                required
+            />
+            <BFormInvalidFeedback>{{ completeUrlError }}</BFormInvalidFeedback>
+          </BFormGroup>
+        </BTab>
+
+        <BTab>
+          <template #title>
+            <i class="bi bi-send me-1" aria-hidden="true"></i>転送タスク
+          </template>
+          <TransferTaskList ref="transferTaskListRef" @update-transfer-tasks="updateTransferTasks"/>
+        </BTab>
+      </BTabs>
+    </BCard>
+
     <BButton
         class="mt-3"
         block
@@ -164,24 +201,32 @@
         class="mt-3 ms-3"
         block
         @click="saveForm"
-        :disabled="okButtonDisabled()"
+        :disabled="okButtonDisabled"
     >
       <i class="bi bi-cloud-arrow-down me-1"></i>保存
     </BButton>
-
   </main>
 </template>
 
+<style>
+.form-detail-tabs .nav-link.active {
+  background-color: #007bff !important;
+  color: white;
+}
+</style>
+
 <script setup>
-import {onBeforeMount, ref, computed, reactive} from "vue"
+import {onBeforeMount, ref, computed, reactive, watch} from "vue"
 import {useRoute, useRouter} from "vue-router"
-import { BButton, BFormGroup, BFormRadioGroup, BFormRadio, BFormInput, BFormTextarea } from 'bootstrap-vue-3'
+import {
+  BButton, BCard, BTabs, BTab, BFormGroup, BFormRadioGroup, BFormInput, BFormTextarea
+} from 'bootstrap-vue-3'
 import { useHttpRequest } from "@/composables/useHttpRequest.js"
 import HeaderMenu from "@/components/HeaderMenu.vue"
 import ColumnList from "@/components/form/ColumnList.vue"
 import TransferTaskList from "@/components/form/TransferTaskList.vue"
 
-const { requestGet, requestPost, loading } = useHttpRequest()
+const { requestGet, requestPost } = useHttpRequest()
 const router = useRouter()
 const route = useRoute()
 const form = reactive({})
@@ -190,8 +235,18 @@ const formStatusOptions = [
   { text: '有効', value:1 },
   { text: '休止', value:2 }
 ]
+const columnListRef = ref(null)
 const transferTaskListRef = ref(null)
-const errorMessage = reactive({
+
+// タブ（URL の hash と同期し、リロード時も同じタブを開く）
+const tabKeys = ['main', 'columns', 'input', 'confirm', 'complete', 'transfer']
+const initialTabIndex = tabKeys.indexOf(route.hash.replace(/^#/, ''))
+const activeTabIndex = ref(initialTabIndex >= 0 ? initialTabIndex : 0)
+watch(activeTabIndex, index => {
+  const hash = '#' + tabKeys[index]
+  if (tabKeys[index] && route.hash !== hash) {
+    router.replace({ hash })
+  }
 })
 
 // ライフサイクルフック
@@ -223,88 +278,37 @@ onBeforeMount(async () => {
   )
 })
 
-const columnListRef = ref(null)
-
-const formDataNameState = computed(() => form.name?.trim() !== '')
-const formDataTitleState = computed(() => form.title?.trim() !== '')
-const formDataCancelUrlState = computed(() => checkCancelUrl(form))
-const formDataCompleteUrlState = computed(() => checkCompleteUrl(form))
-const formDataInputHeaderState = computed(() => form.input_header?.trim() !== '')
-const formDataConfirmHeaderState = computed(() => form.confirm_header?.trim() !== '')
-const formDataCompleteTextState = computed(() => form.complete_text?.trim() !== '')
-const formDataCloseTextState = computed(() => form.close_text?.trim() !== '')
-const validateFormDataNameState = () => {
-  return formDataNameState.value
-}
-const validateFormDataTitleState = () => {
-  return formDataTitleState.value
+// バリデーション
+const isFilled = value => value?.trim() !== ''
+const urlError = url => {
+  if (url === '') return '入力してください。'
+  if (!URL.canParse(url)) return 'URL形式で入力してください。'
+  return ''
 }
 
-const validateFormDataCancelUrlState = () => {
-  return formDataCancelUrlState.value
-}
+const formDataNameState = computed(() => isFilled(form.name))
+const formDataTitleState = computed(() => isFilled(form.title))
+const formDataInputHeaderState = computed(() => isFilled(form.input_header))
+const formDataConfirmHeaderState = computed(() => isFilled(form.confirm_header))
+const formDataCompleteTextState = computed(() => isFilled(form.complete_text))
+const formDataCloseTextState = computed(() => isFilled(form.close_text))
+const cancelUrlError = computed(() => urlError(form.cancel_url))
+const completeUrlError = computed(() => urlError(form.complete_url))
+const formDataCancelUrlState = computed(() => cancelUrlError.value === '')
+const formDataCompleteUrlState = computed(() => completeUrlError.value === '')
 
-const validateFormDataCompleteUrlState = () => {
-  return formDataCompleteUrlState.value
-}
+// 非表示のタブにあるエラーにも気付けるよう、タブ名にマークを出す
+const tabInvalid = computed(() => ({
+  main: !(formDataNameState.value && formDataTitleState.value && formDataCloseTextState.value),
+  input: !(formDataInputHeaderState.value && formDataCancelUrlState.value),
+  confirm: !formDataConfirmHeaderState.value,
+  complete: !(formDataCompleteTextState.value && formDataCompleteUrlState.value)
+}))
 
-const validateFormDataInputHeaderState = () => {
-  return formDataInputHeaderState.value
-}
-
-const validateFormDataConfirmHeaderState = () => {
-  return formDataConfirmHeaderState.value
-}
-
-const validateFormDataCompleteTextState = () => {
-  return formDataCompleteTextState.value
-}
-
-const validateFormDataCloseTextState = () => {
-  return formDataCloseTextState.value
-}
-
-const okButtonDisabled = () => {
-  return !(formDataNameState.value
-      && formDataTitleState.value
-      && formDataCancelUrlState.value
-      && formDataCompleteUrlState.value
-      && formDataInputHeaderState.value
-      && formDataConfirmHeaderState.value
-      && formDataCompleteTextState.value
-      && formDataCloseTextState.value)
-}
-
-const checkCancelUrl = (data) => {
-  const cancelUrl = data.cancel_url
-  if(cancelUrl === '') {
-    errorMessage.cancel_url = '入力してください。'
-    return false
-  } else if(!URL.canParse(cancelUrl)) {
-    errorMessage.cancel_url = 'URL形式で入力してください。'
-    return false
-  } else {
-    errorMessage.cancel_url = ''
-    return true
-  }
-}
-
-const checkCompleteUrl = (data) => {
-  const completeUrl = data.complete_url
-  if(completeUrl === '') {
-    errorMessage.complete_url = '入力してください。'
-    return false
-  } else if(!URL.canParse(completeUrl)) {
-    errorMessage.complete_url = 'URL形式で入力してください。'
-    return false
-  } else {
-    errorMessage.complete_url = ''
-    return true
-  }
-}
+const okButtonDisabled = computed(() => Object.values(tabInvalid.value).some(v => v))
 
 const saveForm = () =>  {
-  requestPost('/form', form, response => {
+  requestPost('/form', form, () => {
     router.push('/form')
   })
 }
@@ -325,4 +329,3 @@ const updateTransferTasks = (transferTasks) => {
   }
 }
 </script>
-
