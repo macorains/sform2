@@ -180,6 +180,11 @@ vendor/bin/phpunit --group known-bug    # 既知の不具合を記録したテ�
   リクエスト DTO 間で誤ったキー参照を使い回してしまう問題 — 例: Transfer config のリクエストで
   誤った id フィールド名を再利用していたケースなど）。シリアライズ関連のコードを触る際は、兄弟
   DTO との比較だけでなく、DAO/エンティティ側の実際の DB カラム名と突き合わせて確認すること。
+- レシーバに返すフォーム画面（入力・確認・完了）の HTML は `services/Form/render/FormHtmlRenderer`（DB に
+  アクセスしない純粋な関数）が生成し、formApi の `FormExecuteService` と adminApi のプレビュー
+  （`POST /form/preview`、`services/Form/preview`）で共用している。出力を変えると実際のフォーム画面も変わる。
+  文言（`input_header` など）は HTML としてそのまま埋め込むため、管理画面ではプレビューを sandbox の
+  iframe でしか表示しないこと。
 - `SalesforceSObjectsDescribeResponseField` と `UserSaveRequest` は、Salesforce の Describe API
   とのフィールド名の食い違いや camelCase と snake_case の違いにより、意図的にカスタムの
   Reads/Writes を持つ DTO の例である。これらを安易に `Json.format[T]` に「簡略化」しないこと。

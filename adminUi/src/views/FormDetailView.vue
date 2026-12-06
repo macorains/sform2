@@ -87,6 +87,9 @@
             <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>入力画面
             <i v-if="tabInvalid.input" class="bi bi-exclamation-circle-fill text-danger ms-1" title="入力エラーがあります"></i>
           </template>
+          <div class="d-flex justify-content-end mb-3">
+            <FormPreviewButton :form="form" screen="input"/>
+          </div>
           <BFormGroup
               id="formInputHeaderGroup"
               label-for="formInputHeader"
@@ -125,6 +128,9 @@
             <i class="bi bi-check2-square me-1" aria-hidden="true"></i>確認画面
             <i v-if="tabInvalid.confirm" class="bi bi-exclamation-circle-fill text-danger ms-1" title="入力エラーがあります"></i>
           </template>
+          <div class="d-flex justify-content-end mb-3">
+            <FormPreviewButton :form="form" screen="confirm"/>
+          </div>
           <BFormGroup
               id="formConfirmHeaderGroup"
               label-for="formConfirmHeader"
@@ -148,6 +154,9 @@
             <i class="bi bi-flag me-1" aria-hidden="true"></i>完了画面
             <i v-if="tabInvalid.complete" class="bi bi-exclamation-circle-fill text-danger ms-1" title="入力エラーがあります"></i>
           </template>
+          <div class="d-flex justify-content-end mb-3">
+            <FormPreviewButton :form="form" screen="complete"/>
+          </div>
           <BFormGroup
               id="formCompleteTextGroup"
               label-for="formCompleteText"
@@ -225,6 +234,7 @@ import { useHttpRequest } from "@/composables/useHttpRequest.js"
 import HeaderMenu from "@/components/HeaderMenu.vue"
 import ColumnList from "@/components/form/ColumnList.vue"
 import TransferTaskList from "@/components/form/TransferTaskList.vue"
+import FormPreviewButton from "@/components/form/FormPreviewButton.vue"
 
 const { requestGet, requestPost } = useHttpRequest()
 const router = useRouter()
