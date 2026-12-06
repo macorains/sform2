@@ -3,12 +3,13 @@ package net.macolabo.sform2.domain.services.Form
 import org.apache.pekko.actor.ActorRef
 import com.google.inject.Inject
 import net.macolabo.sform2.domain.models.daos.{FormColDAO, FormColSelectDAO, FormColValidationDAO, FormDAO, PostdataDAO}
-import net.macolabo.sform2.domain.models.entity.form.{Form, FormCol, FormColSelect}
+import net.macolabo.sform2.domain.models.entity.form.{Form, FormCol}
+import net.macolabo.sform2.domain.services.Form.render.{FormHtmlRenderer, RenderCol, RenderSelect}
+import net.macolabo.sform2.domain.utils.forms.{FormColType_Checkbox, FormColType_Combo, FormColType_Radio}
 import net.macolabo.sform2.domain.services.Form.load.FormLoadRequest
 import net.macolabo.sform2.domain.services.Form.post.FormPostRequest
 import net.macolabo.sform2.domain.services.Form.validate.FormValidateResultResponse
 import net.macolabo.sform2.domain.services.Transfer.TransferReceiver.NewTaskRequest
-import net.macolabo.sform2.domain.utils.forms.{FormColType_Checkbox, FormColType_Combo, FormColType_DisplayText, FormColType_Hidden, FormColType_Radio, FormColType_Text, FormColType_TextArea}
 import play.api.cache.SyncCacheApi
 import play.api.libs.json.JsValue
 import scalikejdbc.DB
@@ -189,228 +190,44 @@ class FormExecuteService @Inject()(
    */
   def createInputForm(formdata: Form, cache_id: Option[String], validate_result: Map[String,String]): String = {
     val form_post_request = cache_id.flatMap(cid => cache.get[FormPostRequest](cid))
-    val form_cols = createInputFormCol(formdata.id, form_post_request, validate_result)
-    s"""
-       |<div class="sform-form-wrapper">
-       |  <div class="sform-header">
-       |    ${formdata.input_header.getOrElse("")}
-       |  </div>
-       |  <div class="sform-body">$form_cols
-       |  </div>
-       |  <div class="sform_button_div">
-       |    <button type="button" id="sform_button_cancel">キャンセル</button>
-       |    <button type="button" id="sform_button_confirm">次へ</button>
-       |  </div>
-       |</div>""".stripMargin
+    val cols = loadRenderCols(formdata.id)
+    val postedValues = form_post_request.flatMap(_.postdata).map(postdata => toPostedValues(cols, postdata)).getOrElse(Map.empty[String, String])
+    FormHtmlRenderer.inputForm(formdata.input_header, cols, postedValues, validate_result)
   }
 
   /**
-   * 入力フォーム行作成
+   * 確認画面作成
    */
-  def createInputFormCol(form_id: BigInt, form_post_request: Option[FormPostRequest], validate_result: Map[String,String]): String = {
+  def createConfirmForm(formData: Form, postData: Option[JsValue], cacheId: Option[String]): String = {
+    val cols = loadRenderCols(formData.id)
+    FormHtmlRenderer.confirmForm(formData.confirm_header, cols, postData.map(toPostedValues(cols, _)), cacheId)
+  }
+
+  /**
+   * 完了画面作成
+   */
+  def createCompleteForm(formdata: Form): String =
+    FormHtmlRenderer.completeForm(formdata.complete_text, formdata.complete_url)
+
+  /**
+   * HTML 生成用のフォーム項目（選択肢付き）を DB から取得する
+   */
+  private def loadRenderCols(form_id: BigInt): List[RenderCol] = {
     DB.localTx(implicit session => {
       formColDAO.getList(form_id).map(formCol => {
-        val posted_value = form_post_request.flatMap(request => request.postdata.flatMap(postdata => getPostedValue(formCol.col_id, postdata))).getOrElse("")
-        formCol.col_type match {
-          case t if t == FormColType_Text.col_type =>
-            s"""
-               |    <div class="sform-col">
-               |      <div class="sform-col-name">${formCol.name}</div>
-               |        <div class="sform-col-input">
-               |          <input class="sform-col-form-text" type="text" id="${formCol.col_id}" name="${formCol.col_id}" value="$posted_value">
-               |          <div class="sform-col-input-error">
-               |            ${validate_result.getOrElse(formCol.col_id, "")}
-               |          </div>
-               |       </div>
-               |    </div>""".stripMargin
-          case t if t == FormColType_Combo.col_type =>
-            val options = createFormColCombo(form_id, formCol, posted_value)
-            s"""
-               |    <div class="sform-col">
-               |      <div class="sform-col-name">${formCol.name}</div>
-               |        <div class="sform-col-input">
-               |          <select class="sform-col-form-text" name="${formCol.col_id}" id="${formCol.col_id}">
-               |            $options
-               |          </select>
-               |          <div class="sform-col-input-error">
-               |            ${validate_result.getOrElse(formCol.col_id, "")}
-               |          </div>
-               |       </div>
-               |    </div>""".stripMargin
-          case t if t == FormColType_Checkbox.col_type =>
-            val options = createFormColCheckbox(form_id, formCol, posted_value)
-            s"""
-               |    <div class="sform-col">
-               |      <div class="sform-col-name">${formCol.name}</div>
-               |        <div class="sform-col-input">
-               |          <div class="sform-col-form-checkbox" id="${formCol.col_id}">
-               |            $options
-               |          </div>
-               |          <div class="sform-col-input-error">
-               |            ${validate_result.getOrElse(formCol.col_id, "")}
-               |          </div>
-               |       </div>
-               |    </div>""".stripMargin
-          case t if t == FormColType_Radio.col_type =>
-            val options = createFormColRadio(form_id, formCol, posted_value)
-            s"""
-               |    <div class="sform-col">
-               |      <div class="sform-col-name">${formCol.name}</div>
-               |        <div class="sform-col-input">
-               |          <div class="sform-col-form-radio" id="${formCol.col_id}">
-               |            $options
-               |          </div>
-               |          <div class="sform-col-input-error">
-               |            ${validate_result.getOrElse(formCol.col_id, "")}
-               |          </div>
-               |       </div>
-               |    </div>""".stripMargin
-          case t if t == FormColType_TextArea.col_type =>
-            s"""
-               |    <div class="sform-col">
-               |      <div class="sform-col-name">${formCol.name}</div>
-               |        <div class="sform-col-input">
-               |          <textarea name="${formCol.col_id}" id="${formCol.col_id}">$posted_value</textarea>
-               |          <div class="sform-col-input-error">
-               |            ${validate_result.getOrElse(formCol.col_id, "")}
-               |          </div>
-               |       </div>
-               |    </div>""".stripMargin
-          case t if t == FormColType_Hidden.col_type =>
-            s"""
-               |    <div class="sform-col-hidden">
-               |      <input type="hidden" id="${formCol.col_id}" name="${formCol.col_id}" value="${formCol.default_value}"
-               |    </div>""".stripMargin
-          case t if t == FormColType_DisplayText.col_type =>
-            s"""
-               |    <div class="sform-col-display-text">
-               |      ${formCol.default_value}
-               |    </div>""".stripMargin
-        }
-      }).mkString
-    })
-  }
-
-  def createConfirmForm(formData: Form, postData: Option[JsValue], cacheId: Option[String]): String= {
-    DB.localTx(implicit session => {
-      val formCols = formColDAO.getList(formData.id).map(formcol => {
-        createConfirmCol(formcol, postData)
-      }).mkString
-      s"""
-         |<div class="sform-form-wrapper">
-         |  <div class="sform-header">
-         |    ${formData.confirm_header.getOrElse("")}
-         |  </div>
-         |  <div class="sform-body">$formCols
-         |  </div>
-         |  <div class="sform_button_div">
-         |    <button type="button" id="sform_button_back">戻る</button>
-         |    <button type="button" id="sform_button_submit">送信</button>
-         |    <input type="hidden" id="sform_cache_id" value="${cacheId.getOrElse("")}">
-         |  </div>
-         |</div>""".stripMargin
+        val selects =
+          if (FormExecuteService.SELECT_COL_TYPES.contains(formCol.col_type))
+            formColSelectDAO.getList(form_id, formCol.id).map(s => RenderSelect(s.select_name, s.select_value, s.is_default))
+          else Nil
+        RenderCol(formCol.name, formCol.col_id, formCol.col_type, formCol.default_value, selects)
       })
-  }
-
-  def createConfirmCol(formColData: FormCol, postdata: Option[JsValue]): String = {
-    DB.localTx(implicit session => {
-      postdata.map(post => {
-        val postValue = getPostedValue(formColData.col_id, post).getOrElse("")
-        val formColSelectData = formColSelectDAO.getList(formColData.form_id, formColData.id)
-        formColData.col_type match {
-          case t if t == FormColType_Text.col_type =>
-            s"""
-               |    <div class="sform-col">
-               |      <div class="sform-col-name">${formColData.name}</div>
-               |      <div class="sform-col-form"><span id="${formColData.col_id}">$postValue</span></div>
-               |    </div>""".stripMargin
-          case t if t == FormColType_Combo.col_type || t == FormColType_Checkbox.col_type || t == FormColType_Radio.col_type =>
-            val values = postValue.split(",").flatMap(v => formColSelectData.find(d => d.select_value.equals(v)).map(d => d.select_name)).mkString(",")
-            s"""
-               |    <div class="sform-col">
-               |      <div class="sform-col-name">${formColData.name}</div>
-               |      <div class="sform-col-form"><span id="${formColData.col_id}">$values</span></div>
-               |    </div>""".stripMargin
-          case t if t == FormColType_TextArea.col_type =>
-            s"""
-               |    <div class="sform-col">
-               |      <div class="sform-col-name">${formColData.name}</div>
-               |      <div class="sform-col-form"><span id="${formColData.col_id}">$postValue</span></div>
-               |    </div>""".stripMargin
-          case t if t == FormColType_Hidden.col_type =>
-            s"""
-               |    <div class="sform-col-none">
-               |      <div class="sform-col-name-none"></div>
-               |      <div class="sform-col-form"></div>
-               |    </div>""".stripMargin
-          case t if t == FormColType_DisplayText.col_type =>
-            s"""
-               |    <div class="sform-col-disptext">
-               |      <div class="sform-col-name-none"></div>
-               |      <div class="sform-col-form">${formColData.default_value}</div>
-               |    </div>""".stripMargin
-        }
-      }).getOrElse("")
     })
   }
+
+  private def toPostedValues(cols: Seq[RenderCol], postdata: JsValue): Map[String, String] =
+    cols.flatMap(col => getPostedValue(col.col_id, postdata).map(col.col_id -> _)).toMap
 
   def getPostedValue(col_id: String, postdata: JsValue): Option[String] =  (postdata \ col_id).asOpt[String]
-
-  def getSelected(form_col_select: FormColSelect, posted_value:String): Boolean = {
-    val defaultValue = (posted_value,form_col_select.is_default) match {
-      case v if v._1.isEmpty && v._2 => form_col_select.select_value
-      case v if v._1.nonEmpty => v._1
-      case _ => ""
-    }
-    defaultValue.nonEmpty && defaultValue.equals(form_col_select.select_value)
-  }
-
-  def createFormColCombo(form_id: BigInt, formCol: FormCol, posted_value: String): String = {
-    DB.localTx(implicit session => {
-      formColSelectDAO.getList(form_id, formCol.id).map(formColSelect => {
-        val selected = if (getSelected(formColSelect, posted_value)) "selected" else ""
-        s"""
-           |<option value="${formColSelect.select_value}" name="${formCol.col_id}" $selected>${formColSelect.select_name}</option>
-           |""".stripMargin
-      }).mkString
-    })
-  }
-
-  def createFormColCheckbox(form_id: BigInt, formCol:FormCol, posted_value: String): String = {
-    DB.localTx(implicit session => {
-      formColSelectDAO.getList(form_id, formCol.id).map(formColSelect => {
-        val selected = if(getSelected(formColSelect, posted_value)) "checked" else ""
-        s"""
-           |<input type="checkbox" name="sel_${formCol.col_id}" value="${formColSelect.select_value}" $selected>${formColSelect.select_name}
-           |""".stripMargin
-      }).mkString
-    })
-  }
-
-  def createFormColRadio(form_id: BigInt, formCol:FormCol, posted_value: String): String = {
-    DB.localTx(implicit session => {
-      formColSelectDAO.getList(form_id, formCol.id).map(formColSelect => {
-        val selected = if(getSelected(formColSelect, posted_value)) "checked" else ""
-        s"""
-           |<input type="radio" name="sel_${formCol.col_id}" value="${formColSelect.select_value}" $selected>${formColSelect.select_name}
-           |""".stripMargin
-      }).mkString
-    })
-  }
-
-
-  def createCompleteForm(formdata: Form): String = {
-    s"""
-       |<div class="sform-form-wrapper">
-       |  <div class="sform-header">
-       |    ${formdata.complete_text.getOrElse("")}
-       |  </div>
-       |  <div class="sform_button_div">
-       |    <button type="button" id="sform_button_finish">完了</button>
-       |    <input type="hidden" id="complete_url" value="${formdata.complete_url}">
-       |  </div>
-       |</div>""".stripMargin
-  }
 
   def createErrorForm(): String = {
     s"""
@@ -430,4 +247,9 @@ class FormExecuteService @Inject()(
       case e: NumberFormatException => None
     }
   }
+}
+
+object FormExecuteService {
+  /** 選択肢を持つ項目種別 */
+  private val SELECT_COL_TYPES: Set[Int] = Set(FormColType_Combo, FormColType_Checkbox, FormColType_Radio).map(_.col_type)
 }

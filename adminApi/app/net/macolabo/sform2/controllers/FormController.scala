@@ -4,6 +4,7 @@ import net.macolabo.sform2.domain.services.Group.GroupService
 import net.macolabo.sform2.domain.models.SessionInfo
 import net.macolabo.sform2.domain.services.Form.sendtestmail.FormSendTestMailRequest
 import net.macolabo.sform2.domain.services.Form.update.FormUpdateRequest
+import net.macolabo.sform2.domain.services.Form.preview.{FormPreviewRequest, FormPreviewService}
 
 import javax.inject._
 import net.macolabo.sform2.domain.services.Form.FormService
@@ -22,6 +23,7 @@ import scala.util.{Failure, Success, Try}
 class FormController @Inject() (
   val controllerComponents: SecurityComponents,
   formService: FormService,
+  formPreviewService: FormPreviewService,
   val groupService: GroupService
 )(
   implicit
@@ -147,6 +149,26 @@ class FormController @Inject() (
         }
       case Failure(e) =>
         Unauthorized(s"Session invalid. ${e.getMessage}")
+    }
+  }
+
+  /**
+   * フォーム画面プレビュー
+   * POST /form/preview
+   * 編集中（未保存）のフォームから、入力・確認・完了画面の HTML を生成する
+   * @return {"html": "..."}
+   */
+  def preview(): Action[AnyContent] = Authenticated { implicit request =>
+    request.body.asJson match {
+      case Some(jsBody) =>
+        jsBody.validate[FormPreviewRequest].fold(
+          errors => BadRequest(JsError.toJson(errors)),
+          value => formPreviewService.preview(value) match {
+            case Some(result) => Ok(toJson(result))
+            case None => BadRequest(Json.obj("message" -> "INVALID_SCREEN"))
+          }
+        )
+      case None => BadRequest("Missing JSON")
     }
   }
 }
