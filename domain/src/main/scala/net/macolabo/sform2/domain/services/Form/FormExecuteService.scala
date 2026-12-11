@@ -63,7 +63,7 @@ class FormExecuteService @Inject()(
       load_request.validate[FormLoadRequest].map(request => {
         formDAO.get(request.hashed_form_id).map(formdata => {
           // form.getForm(request.hashed_form_id).map(formdata => {
-          createInputForm(formdata, request.cache_id, Map.empty[String, String])
+          createInputForm(formdata, FormExecuteService.validCacheId(request.cache_id), Map.empty[String, String])
         })
       }).getOrElse(None)
     })
@@ -94,7 +94,7 @@ class FormExecuteService @Inject()(
     DB.localTx(implicit session => {
       post_request.validate[FormPostRequest].map(request => {
         formDAO.get(request.hashed_form_id).map(formdata => {
-          createConfirmForm(formdata, request.postdata, request.cache_id)
+          createConfirmForm(formdata, request.postdata, FormExecuteService.validCacheId(request.cache_id))
         })
       }).getOrElse(None)
     })
@@ -107,7 +107,7 @@ class FormExecuteService @Inject()(
     DB.localTx(implicit session => {
       post_request.validate[FormPostRequest].map(request => {
         formDAO.get(request.hashed_form_id).map(formdata => {
-          request.cache_id.map(cid => {
+          FormExecuteService.validCacheId(request.cache_id).map(cid => {
             cache.get[FormPostRequest](cid).map(formPostRequest => {
               formPostRequest.postdata.map(postdata => {
                 // データ保存
@@ -252,4 +252,13 @@ class FormExecuteService @Inject()(
 object FormExecuteService {
   /** 選択肢を持つ項目種別 */
   private val SELECT_COL_TYPES: Set[Int] = Set(FormColType_Combo, FormColType_Checkbox, FormColType_Radio).map(_.col_type)
+
+  private val CACHE_ID_PATTERN = "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$".r
+
+  /**
+   * キャッシュIDは setValidateCache が発行する UUID のみ受け付ける。
+   * レシーバから任意の文字列が渡されうるので、それ以外は無いものとして扱う。
+   */
+  def validCacheId(cacheId: Option[String]): Option[String] =
+    cacheId.filter(id => CACHE_ID_PATTERN.matches(id))
 }

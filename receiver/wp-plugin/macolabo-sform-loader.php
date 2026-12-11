@@ -120,7 +120,7 @@ class MacolaboSformLoader {
         $data = [
           'hashed_form_id' => (string)$form_id,
           'receiver_path' => '',
-          'postdata' => $postdata
+          'postdata' => (object)$postdata   // 項目IDが "0","1"… だけでも JSON の配列ではなくオブジェクトで送る
         ];
         $res = $this->apicall($url, $data, $auth_token);
         return json_encode($res);
@@ -137,7 +137,7 @@ class MacolaboSformLoader {
             'hashed_form_id' => $form_id,
             'cache_id' => $cache_id,
             'receiver_path' => '',
-            'postdata' => $postdata
+            'postdata' => (object)$postdata   // 項目IDが "0","1"… だけでも JSON の配列ではなくオブジェクトで送る
         ];
 
         $res = $this->apicall($url, $data, $auth_token);

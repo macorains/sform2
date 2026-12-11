@@ -252,12 +252,45 @@ function msform_js_footer(){
 add_action( 'wp_footer', 'msform_js_footer' );
 
 /**
+ * $_POST の文字列パラメータを取得する（form_id 等の ID 用。配列などは空文字にする）
+ */
+function msform_post_string($key) {
+    return isset($_POST[$key]) && is_string($_POST[$key]) ? sanitize_text_field(wp_unslash($_POST[$key])) : '';
+}
+
+/**
+ * $_POST['cache_id'] を取得する。formApi が発行する UUID 以外は無いもの（null）とする
+ */
+function msform_post_cache_id() {
+    $cache_id = msform_post_string('cache_id');
+    return preg_match('/\A[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\z/', $cache_id) ? $cache_id : null;
+}
+
+/**
+ * $_POST['data']（項目ID → 入力値）を取得する。文字列以外の値は捨てる。
+ * 入力値は改行や記号もそのまま formApi に送る必要があるので、ここでは除去せず出力時（formApi 側）でエスケープする。
+ */
+function msform_post_data() {
+    if (!isset($_POST['data']) || !is_array($_POST['data'])) {
+        return [];
+    }
+    $data = [];
+    foreach (wp_unslash($_POST['data']) as $key => $value) {
+        // 数字だけの項目ID（"123" 等）は PHP が int キーに変換するので、int も受け付ける
+        if ((is_string($key) || is_int($key)) && is_string($value)) {
+            $data[(string)$key] = $value;
+        }
+    }
+    return $data;
+}
+
+/**
  * フォーム読み込み（主にリロード）
  */
 function msform_load_form(){
     MacolaboSformRateLimiter::guard('msform_load_form');
     $loader = new MacolaboSformLoader();
-    $response = $loader->form_load($_POST['form_id'], $_POST['cache_id']);
+    $response = $loader->form_load(msform_post_string('form_id'), msform_post_cache_id());
     wp_die($response);
 }
 
@@ -267,7 +300,7 @@ function msform_load_form(){
 function msform_validate_form(){
     MacolaboSformRateLimiter::guard('msform_validate_form');
     $loader = new MacolaboSformLoader();
-    $response = $loader->form_validate($_POST['form_id'], $_POST['data']);
+    $response = $loader->form_validate(msform_post_string('form_id'), msform_post_data());
     wp_die($response);
 }
 
@@ -277,7 +310,7 @@ function msform_validate_form(){
 function msform_confirm_form(){
     MacolaboSformRateLimiter::guard('msform_confirm_form');
     $loader = new MacolaboSformLoader();
-    $response = $loader->form_confirm($_POST['form_id'], $_POST['data'], $_POST['cache_id']);
+    $response = $loader->form_confirm(msform_post_string('form_id'), msform_post_data(), msform_post_cache_id());
     wp_die($response);
 }
 
@@ -287,7 +320,7 @@ function msform_confirm_form(){
 function msform_save_form(){
     MacolaboSformRateLimiter::guard('msform_save_form');
     $loader = new MacolaboSformLoader();
-    $response = $loader->form_save($_POST['form_id'], $_POST['cache_id']);
+    $response = $loader->form_save(msform_post_string('form_id'), msform_post_cache_id());
     wp_die($response);
 
 }
