@@ -6,6 +6,7 @@ import net.macolabo.sform2.domain.models.daos.{FormColDAO, FormColSelectDAO, For
 import net.macolabo.sform2.domain.models.entity.form.{Form, FormCol, FormColValidation}
 import net.macolabo.sform2.domain.models.helper.SformTestHelper
 import net.macolabo.sform2.domain.services.Form.FormExecuteService
+import net.macolabo.sform2.domain.services.Form.post.FormPostRequest
 import net.macolabo.sform2.domain.services.Transfer.TransferReceiver
 import org.mockito.ArgumentMatchersSugar._
 import org.mockito.MockitoSugar
@@ -210,6 +211,48 @@ class FormExecuteServiceSpec
       val result = formService.confirm(Json.parse(confirmRequestJson), "")
       println("*** FormExecuteService.confirm ***")
       println(result)
+    }
+
+    "FormExecuteService.complete" must {
+      val cacheId = "0f8fad5b-d9cb-469f-a165-70867728950e"
+      def completeRequest(hashedFormId: String) =
+        Json.parse(s"""{"hashed_form_id":"$hashedFormId","cache_id":"$cacheId"}""")
+
+      def setUp(cached: Option[FormPostRequest]) = {
+        val mockCache = mock[SyncCacheApi]
+        val mockFormDAO = mock[FormDAO]
+        val mockPostdataDAO = mock[PostdataDAO]
+        when(mockFormDAO.get(*)(*)).thenReturn(Option(testForm))
+        when(mockCache.get[FormPostRequest](eqTo(cacheId))(*)).thenReturn(cached)
+        when(mockPostdataDAO.save(*, *)(*)).thenReturn(1L)
+        val formService = new FormExecuteService(mockCache, mockFormDAO, mock[FormColDAO], mock[FormColSelectDAO], mock[FormColValidationDAO], mockPostdataDAO, TestProbe().ref)
+        (formService, mockCache, mockPostdataDAO)
+      }
+
+      "同じフォームでバリデートしたデータを保存し、キャッシュを消す" in {
+        val (formService, mockCache, mockPostdataDAO) =
+          setUp(Some(FormPostRequest("hoge", Some(Json.obj("fuga" -> "1")), None)))
+
+        formService.complete(completeRequest("hoge"), "").nonEmpty mustBe true
+        verify(mockPostdataDAO).save(eqTo("hoge"), eqTo("""{"fuga":"1"}"""))(*)
+        verify(mockCache).remove(cacheId)
+      }
+
+      "別のフォームでバリデートしたデータは保存しない" in {
+        val (formService, mockCache, mockPostdataDAO) =
+          setUp(Some(FormPostRequest("other-form", Some(Json.obj("fuga" -> "1")), None)))
+
+        formService.complete(completeRequest("hoge"), "") mustBe None
+        verify(mockPostdataDAO, never).save(*, *)(*)
+        verify(mockCache, never).remove(*)
+      }
+
+      "キャッシュが無ければ保存しない" in {
+        val (formService, _, mockPostdataDAO) = setUp(None)
+
+        formService.complete(completeRequest("hoge"), "") mustBe None
+        verify(mockPostdataDAO, never).save(*, *)(*)
+      }
     }
   }
 

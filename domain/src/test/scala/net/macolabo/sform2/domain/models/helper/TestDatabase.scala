@@ -17,6 +17,9 @@ object TestDatabase {
 
   def migrate(config: Config): Unit = synchronized {
     if (!migrated) {
+      // 見つからないと evolutions を1つも適用せずに進み、後続のテストが分かりにくい理由で失敗するので、ここで止める
+      val evolutionsDir = new File("adminApi/conf/evolutions/default")
+      require(evolutionsDir.isDirectory, s"evolutions が見つかりません: ${evolutionsDir.getAbsolutePath}（sbt はリポジトリルートで実行すること）")
       val db = Databases(
         driver = config.getString("db.test.driver"),
         url = config.getString("db.test.url"),

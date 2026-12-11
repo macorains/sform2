@@ -107,11 +107,13 @@ class FormExecuteService @Inject()(
     DB.localTx(implicit session => {
       post_request.validate[FormPostRequest].map(request => {
         formDAO.get(request.hashed_form_id).map(formdata => {
-          FormExecuteService.validCacheId(request.cache_id).map(cid => {
-            cache.get[FormPostRequest](cid).map(formPostRequest => {
+          FormExecuteService.validCacheId(request.cache_id).flatMap(cid => {
+            cachedPostRequest(Some(cid), request.hashed_form_id).flatMap(formPostRequest => {
               formPostRequest.postdata.map(postdata => {
                 // データ保存
                 val postdataId = postdataDAO.save(request.hashed_form_id, postdata.toString())
+                // 同じキャッシュIDで再送されても二重に保存しないよう、保存したら消す
+                cache.remove(cid)
                 // Transfer実行
                 // TODO 修正必要
                 // transferReceiver ! NewTaskRequest(postdata, postdataId, request.hashed_form_id)
@@ -121,7 +123,7 @@ class FormExecuteService @Inject()(
             })
           })
         })
-      }).getOrElse(None).flatten.flatten.flatten
+      }).getOrElse(None).flatten
     })
   }
 
@@ -189,11 +191,18 @@ class FormExecuteService @Inject()(
    * 入力フォーム作成
    */
   def createInputForm(formdata: Form, cache_id: Option[String], validate_result: Map[String,String]): String = {
-    val form_post_request = cache_id.flatMap(cid => cache.get[FormPostRequest](cid))
+    val form_post_request = cachedPostRequest(cache_id, formdata.hashed_id)
     val cols = loadRenderCols(formdata.id)
     val postedValues = form_post_request.flatMap(_.postdata).map(postdata => toPostedValues(cols, postdata)).getOrElse(Map.empty[String, String])
     FormHtmlRenderer.inputForm(formdata.input_header, cols, postedValues, validate_result)
   }
+
+  /**
+   * バリデート済みとしてキャッシュした送信データを取得する。
+   * 別のフォームでバリデートしたデータを使わせない（入力チェックの回避になる）よう、フォームが一致するものだけ返す。
+   */
+  private def cachedPostRequest(cacheId: Option[String], hashedFormId: String): Option[FormPostRequest] =
+    cacheId.flatMap(cid => cache.get[FormPostRequest](cid)).filter(_.hashed_form_id == hashedFormId)
 
   /**
    * 確認画面作成
