@@ -3,32 +3,15 @@ package net.macolabo.sform2.domain.models.daos
 import net.macolabo.sform2.domain.models.entity.group.Group
 import net.macolabo.sform2.domain.models.entity.user.User
 import net.macolabo.sform2.domain.models.helper.SformTestHelper
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.FixtureAnyFlatSpec
 import scalikejdbc._
 import scalikejdbc.scalatest.AutoRollback
 
-import java.nio.file.{Files, Paths}
 import java.time.ZonedDateTime
 import java.util.UUID
 
-class GroupDAOImplSpec extends FixtureAnyFlatSpec with SformTestHelper with AutoRollback with BeforeAndAfterAll {
+class GroupDAOImplSpec extends FixtureAnyFlatSpec with SformTestHelper with AutoRollback {
   behavior of "GroupDAO"
-
-  // テスト用 DB（sform_test）には adminApi の default evolutions が適用されないため、
-  // evolution の DDL をそのまま使って m_group を用意する
-  override def beforeAll(): Unit = {
-    val evolution = new String(Files.readAllBytes(Paths.get("adminApi/conf/evolutions/default/7.sql")), "UTF-8")
-    val ddl = "CREATE TABLE m_group \\([\\s\\S]*?\\)[^;]*;".r.findFirstIn(evolution).get
-      .replace("CREATE TABLE m_group", "CREATE TABLE IF NOT EXISTS m_group")
-      .stripSuffix(";")
-    DB.autoCommit(implicit s => SQL(ddl).execute().apply())
-    // evolution 8 の列追加（既に適用済みなら列の重複エラーになるので無視する）
-    val evolution8 = new String(Files.readAllBytes(Paths.get("adminApi/conf/evolutions/default/8.sql")), "UTF-8")
-    val alter = "ALTER TABLE m_group[^;]*;".r.findFirstIn(evolution8).get.stripSuffix(";")
-    try DB.autoCommit(implicit s => SQL(alter).execute().apply())
-    catch { case e: java.sql.SQLException if e.getErrorCode == 1060 => () } // ER_DUP_FIELDNAME
-  }
 
   private val dao = new GroupDAOImpl()
   private val now = ZonedDateTime.now().withNano(0)

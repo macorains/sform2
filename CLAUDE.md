@@ -43,6 +43,12 @@ sbt "form/run"                    # フォーム API（Play の開発サーバ�
 sbt "domain/testOnly *ClassName*" # 単一のテストクラスを実行（他モジュールも同様に <id>/testOnly）
 ```
 
+domain のテストは `sform-mysql` の `sform_test` スキーマを使い、テスト開始時に `adminApi/conf/evolutions/default`
+を自動適用する（`models/helper/TestDatabase`）。テスト用に DDL を別途書かないこと。evolution の状態が食い違って
+適用に失敗する場合は、`sform_test` を `DROP DATABASE` して `CREATE DATABASE sform_test CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`
+で作り直せばよい（データは各 Spec の fixture が投入するので失うものはない）。`SalesforceTransferSpec` は本物の
+Salesforce に接続するため、`SF_API_URL` などの環境変数が無いとキャンセル（skip）される。
+
 なお `formApi/build.gradle`（この モジュール向けの、Gradle/Play を使った別のビルド経路）も存在します
 が、`build.sbt`（`domain` + `adminApi` + `formApi` を aggregate する）が主となる sbt ビルドです。
 

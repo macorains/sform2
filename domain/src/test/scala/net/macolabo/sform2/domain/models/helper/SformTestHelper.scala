@@ -13,6 +13,7 @@ trait SformTestHelper {
 
   Class.forName(config.getString("db.test.driver"))
   ConnectionPool.singleton(config.getString("db.test.url"), config.getString("db.test.username"), config.getString("db.test.password"))
+  TestDatabase.migrate(config)
   implicit val session: AutoSession.type = AutoSession
 
   def withSformDatabase[T](block: Database => T): T = {
