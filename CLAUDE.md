@@ -130,6 +130,9 @@ vendor/bin/phpunit --group known-bug    # 既知の不具合を記録したテ�
     JWT の署名（`SignInController`）と検証（`SecurityModule.jwtVerificationSecret`）はどちらも `sform.jwt.secret`
     （環境変数 `SFORM_JWT_SECRET`）を使う。JWT の `user_group` でフォームのグループを判定するので、検証側に固定値を
     書かないこと（誰でも JWT を偽造できてしまう）。未設定なら `/signin` は 500、検証は起動ごとのランダム値で全て拒否する。
+    JWT には `sform.jwt.expiration`（既定 5 分）の `exp` を付け、検証側（`security/ExpiringJwtAuthenticator`）は
+    期限切れと `exp` の無い JWT を拒否する。プラグインは API を呼ぶたびに `/signin` するので短くてよい。停止したグループは
+    発行済みの JWT でも使えないよう、`FormController` がリクエストごとに `m_group` を確認して 403 を返す。
   - `FormClient`/`DirectFormClient`（`SqlAuthencator` によるユーザー名/パスワード認証）も登録されている。
 - adminUi のログイン状態は Pinia の `stores/auth.js`（`/me` で取得）が持ち、`router/index.js` の
   `beforeEach` でガードする。401 は `main.js` で登録したハンドラが一括でログイン画面へ遷移させる。

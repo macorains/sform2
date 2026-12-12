@@ -10,7 +10,10 @@ import play.api.mvc.{Action, AnyContent, Request}
 import play.api.{Configuration, Environment}
 
 import javax.inject._
+import java.time.Instant
+import java.util.Date
 import scala.concurrent.ExecutionContext
+import scala.concurrent.duration.{Duration, DurationInt, FiniteDuration}
 import scala.jdk.CollectionConverters.CollectionHasAsScala
 
 /**
@@ -37,8 +40,7 @@ class SignInController @Inject() (
     val profiles = getProfiles(controllerComponents)(request)
     profiles.asScala.toList.headOption.map(profile => {
       configuration.getOptional[String]("sform.jwt.secret").filter(_.nonEmpty).map(jwtSecret => {
-        val generator = new JwtGenerator(new SecretSignatureConfiguration(jwtSecret))
-        val token = generator.generate(profile)
+        val token = SignInController.generateToken(jwtSecret, profile, SignInController.jwtExpiration(configuration), Instant.now())
         Ok(Json.toJson(token)).withHeaders("X-Auth-Token" -> token)
       }).getOrElse(InternalServerError("sfrom.jwt.secret not found."))
     }).getOrElse(Forbidden(""))
@@ -51,5 +53,23 @@ class SignInController @Inject() (
 //      }).getOrElse(InternalServerError("sfrom.jwt.secret not found."))
 //    } else None
 //    Ok(Json.toJson(token)).withHeaders("X-Auth-Token" -> token.getOrElse(""))
+  }
+}
+
+object SignInController {
+  /** sform.jwt.expiration が無い場合の JWT の有効期間。プラグインは API を呼ぶたびに /signin するので短くてよい */
+  val DefaultJwtExpiration: FiniteDuration = 5.minutes
+
+  /** JWT の有効期間（sform.jwt.expiration）。0 以下や無期限の指定は使わず既定値にする */
+  def jwtExpiration(configuration: Configuration): FiniteDuration =
+    configuration.getOptional[Duration]("sform.jwt.expiration")
+      .collect { case d: FiniteDuration if d > Duration.Zero => d }
+      .getOrElse(DefaultJwtExpiration)
+
+  /** now から expiration だけ有効な（exp クレーム付きの）JWT を発行する */
+  def generateToken(jwtSecret: String, profile: UserProfile, expiration: FiniteDuration, now: Instant): String = {
+    val generator = new JwtGenerator(new SecretSignatureConfiguration(jwtSecret))
+    generator.setExpirationTime(Date.from(now.plusMillis(expiration.toMillis)))
+    generator.generate(profile)
   }
 }

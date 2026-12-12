@@ -4,7 +4,7 @@ import org.apache.pekko.actor.ActorSystem
 import com.google.inject.{AbstractModule, Provides}
 import net.codingwell.scalaguice.ScalaModule
 import net.macolabo.sform2.domain.models.daos.{ApiTokenDAOImpl, GroupDAOImpl}
-import net.macolabo.sform.api.security.{DatabaseExecutionContext, DemoHttpActionAdapter, SqlAuthencator}
+import net.macolabo.sform.api.security.{DatabaseExecutionContext, DemoHttpActionAdapter, ExpiringJwtAuthenticator, SqlAuthencator}
 import org.pac4j.core.client.Clients
 import org.pac4j.core.client.direct.AnonymousClient
 import org.pac4j.core.config.Config
@@ -15,7 +15,6 @@ import org.pac4j.http.client.direct.{DirectFormClient, HeaderClient}
 import org.pac4j.http.client.indirect.FormClient
 import org.pac4j.http.credentials.authenticator.test.SimpleTestUsernamePasswordAuthenticator
 import org.pac4j.jwt.config.signature.SecretSignatureConfiguration
-import org.pac4j.jwt.credentials.authenticator.JwtAuthenticator
 import org.pac4j.play.scala.{DefaultSecurityComponents, Pac4jScalaTemplateHelper, SecurityComponents}
 import org.pac4j.play.store.{PlayCookieSessionStore, ShiroAesDataEncrypter}
 import org.pac4j.play.{CallbackController, LogoutController}
@@ -73,7 +72,7 @@ class SecurityModule(environment: Environment, configuration: Configuration) ext
 
   @Provides
   def provideHeaderClient: HeaderClient = {
-    val jwtAuthenticator = new JwtAuthenticator()
+    val jwtAuthenticator = new ExpiringJwtAuthenticator()
     jwtAuthenticator.addSignatureConfiguration(new SecretSignatureConfiguration(SecurityModule.jwtVerificationSecret(configuration)))
     val client = new HeaderClient()
     client.setHeaderName("X-Auth-Token")

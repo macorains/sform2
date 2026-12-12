@@ -14,6 +14,9 @@ sform {
   }
   jwt {
     secret = ${?SFORM_JWT_SECRET}
+    # /signin で発行する JWT の有効期間（期限切れの JWT は拒否する）。省略時は 5 分
+    expiration = 5 minutes
+    expiration = ${?SFORM_JWT_EXPIRATION}
   }
   mail {
     systemMailAddress = "mac.rainshrine@gmail.com"
