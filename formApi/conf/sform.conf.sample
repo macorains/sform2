@@ -15,6 +15,7 @@ sform {
   jwt {
     secret = ${?SFORM_JWT_SECRET}
     # /signin で発行する JWT の有効期間（期限切れの JWT は拒否する）。省略時は 5 分
+    # 単位を付けて指定すること（例: SFORM_JWT_EXPIRATION="10 minutes"）。単位の無い数値はミリ秒になる
     expiration = 5 minutes
     expiration = ${?SFORM_JWT_EXPIRATION}
   }
