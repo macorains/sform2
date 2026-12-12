@@ -36,6 +36,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   php-mbstring \
   php-zip \
   composer \
+  default-mysql-client \
   && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Install Eclipse Temurin JDK 17 and 21
