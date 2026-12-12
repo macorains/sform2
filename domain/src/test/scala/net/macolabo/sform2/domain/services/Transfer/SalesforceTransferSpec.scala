@@ -33,6 +33,10 @@ class SalesforceTransferSpec extends TestKit(ActorSystem("test"))
     // TODO SFからのレスポンスを使ってmock作ってテストとして実装し直す
     // mockWSを使えるはず
     "login to Salesforce" in {
+      // 本物の Salesforce に接続する結合テスト。認証情報（環境変数）が無い環境ではキャンセル（skip）する
+      val sfEnvs = Seq("SF_API_URL", "SF_CLIENT_ID", "SF_CLIENT_SECRET", "SF_USERNAME", "SF_PASSWORD")
+      assume(sfEnvs.forall(sys.env.contains), s"Salesforce の認証情報が未設定: ${sfEnvs.filterNot(sys.env.contains).mkString(", ")}")
+
       val dao = inject[TransferConfigSalesforceDAOImpl]
       val ws = inject[WSClient]
       val apiUrl = sys.env("SF_API_URL")

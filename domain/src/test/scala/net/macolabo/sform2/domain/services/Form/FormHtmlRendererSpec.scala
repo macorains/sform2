@@ -76,6 +76,37 @@ class FormHtmlRendererSpec extends PlaySpec with Matchers {
     }
   }
 
+  "利用者の入力値のエスケープ" must {
+    val attack = "\"><img src=x onerror=alert(1)>"
+    val textareaAttack = "</textarea><script>alert(1)</script>"
+
+    "確認画面のテキスト・テキストエリアの値をエスケープする" in {
+      val html = FormHtmlRenderer.confirmForm(None, cols, Some(Map("name" -> attack, "note" -> textareaAttack)), None)
+      html must not include "<img"
+      html must not include "<script"
+      html must include("""<span id="name">&quot;&gt;&lt;img src=x onerror=alert(1)&gt;</span>""")
+      html must include("""<span id="note">&lt;/textarea&gt;&lt;script&gt;alert(1)&lt;/script&gt;</span>""")
+    }
+
+    "確認画面のキャッシュIDをエスケープする" in {
+      val html = FormHtmlRenderer.confirmForm(None, cols, None, Some(attack))
+      html must not include "<img"
+      html must include("""id="sform_cache_id" value="&quot;&gt;&lt;img src=x onerror=alert(1)&gt;">""")
+    }
+
+    "入力画面で再表示する値をエスケープする" in {
+      val html = FormHtmlRenderer.inputForm(None, cols, Map("name" -> attack, "note" -> textareaAttack), Map.empty)
+      html must not include "<img"
+      html must not include "<script"
+      html must include("""id="name" name="name" value="&quot;&gt;&lt;img src=x onerror=alert(1)&gt;">""")
+      html must include("""<textarea name="note" id="note">&lt;/textarea&gt;&lt;script&gt;alert(1)&lt;/script&gt;</textarea>""")
+    }
+
+    "& と ' もエスケープし、通常の文字はそのまま出力する" in {
+      FormHtmlRenderer.esc("a&b'c 山田") mustBe "a&amp;b&#39;c 山田"
+    }
+  }
+
   "completeForm" must {
     "文言と完了後のURLを出力する" in {
       val html = FormHtmlRenderer.completeForm(Some("<p>完了</p>"), "https://example.com/done")

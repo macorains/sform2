@@ -79,7 +79,7 @@ object FormHtmlRenderer {
        |  <div class="sform_button_div">
        |    <button type="button" id="sform_button_back">戻る</button>
        |    <button type="button" id="sform_button_submit">送信</button>
-       |    <input type="hidden" id="sform_cache_id" value="${cacheId.getOrElse("")}">
+       |    <input type="hidden" id="sform_cache_id" value="${esc(cacheId.getOrElse(""))}">
        |  </div>
        |</div>""".stripMargin
   }
@@ -110,7 +110,7 @@ object FormHtmlRenderer {
            |    <div class="sform-col">
            |      <div class="sform-col-name">${formCol.name}</div>
            |        <div class="sform-col-input">
-           |          <input class="sform-col-form-text" type="text" id="${formCol.col_id}" name="${formCol.col_id}" value="$posted_value">
+           |          <input class="sform-col-form-text" type="text" id="${formCol.col_id}" name="${formCol.col_id}" value="${esc(posted_value)}">
            |          <div class="sform-col-input-error">
            |            ${validate_result.getOrElse(formCol.col_id, "")}
            |          </div>
@@ -163,7 +163,7 @@ object FormHtmlRenderer {
            |    <div class="sform-col">
            |      <div class="sform-col-name">${formCol.name}</div>
            |        <div class="sform-col-input">
-           |          <textarea name="${formCol.col_id}" id="${formCol.col_id}">$posted_value</textarea>
+           |          <textarea name="${formCol.col_id}" id="${formCol.col_id}">${esc(posted_value)}</textarea>
            |          <div class="sform-col-input-error">
            |            ${validate_result.getOrElse(formCol.col_id, "")}
            |          </div>
@@ -188,7 +188,7 @@ object FormHtmlRenderer {
         s"""
            |    <div class="sform-col">
            |      <div class="sform-col-name">${formColData.name}</div>
-           |      <div class="sform-col-form"><span id="${formColData.col_id}">$postValue</span></div>
+           |      <div class="sform-col-form"><span id="${formColData.col_id}">${esc(postValue)}</span></div>
            |    </div>""".stripMargin
       case t if t == FormColType_Combo.col_type || t == FormColType_Checkbox.col_type || t == FormColType_Radio.col_type =>
         val values = postValue.split(",").flatMap(v => formColData.selects.find(d => d.select_value.equals(v)).map(d => d.select_name)).mkString(",")
@@ -201,7 +201,7 @@ object FormHtmlRenderer {
         s"""
            |    <div class="sform-col">
            |      <div class="sform-col-name">${formColData.name}</div>
-           |      <div class="sform-col-form"><span id="${formColData.col_id}">$postValue</span></div>
+           |      <div class="sform-col-form"><span id="${formColData.col_id}">${esc(postValue)}</span></div>
            |    </div>""".stripMargin
       case t if t == FormColType_Hidden.col_type =>
         s"""
@@ -216,6 +216,23 @@ object FormHtmlRenderer {
            |      <div class="sform-col-form">${formColData.default_value.getOrElse("")}</div>
            |    </div>""".stripMargin
     }
+  }
+
+  /**
+   * 利用者の入力値など、信頼できない文字列を HTML の本文・属性値に埋め込むためにエスケープする。
+   * 管理者が設定する文言（ヘッダ・表示テキスト等）は HTML を書ける仕様なので対象外。
+   */
+  private[Form] def esc(s: String): String = {
+    val sb = new StringBuilder(s.length)
+    s.foreach {
+      case '&' => sb.append("&amp;")
+      case '<' => sb.append("&lt;")
+      case '>' => sb.append("&gt;")
+      case '"' => sb.append("&quot;")
+      case '\'' => sb.append("&#39;")
+      case c => sb.append(c)
+    }
+    sb.toString
   }
 
   private def isSelected(select: RenderSelect, posted_value: String): Boolean = {
