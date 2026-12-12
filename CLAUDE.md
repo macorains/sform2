@@ -127,6 +127,9 @@ vendor/bin/phpunit --group known-bug    # 既知の不具合を記録したテ�
     CORS の `allowedOrigins` + `bypassCorsTrustedOrigins = false`）を崩さないこと。管理画面と
     adminApi は same-site に配置する必要がある。
   - `formApi`: `HeaderClient`（`X-Auth-Token` による JWT）。レシーバ（WordPress プラグイン）が使う。
+    JWT の署名（`SignInController`）と検証（`SecurityModule.jwtVerificationSecret`）はどちらも `sform.jwt.secret`
+    （環境変数 `SFORM_JWT_SECRET`）を使う。JWT の `user_group` でフォームのグループを判定するので、検証側に固定値を
+    書かないこと（誰でも JWT を偽造できてしまう）。未設定なら `/signin` は 500、検証は起動ごとのランダム値で全て拒否する。
   - `FormClient`/`DirectFormClient`（`SqlAuthencator` によるユーザー名/パスワード認証）も登録されている。
 - adminUi のログイン状態は Pinia の `stores/auth.js`（`/me` で取得）が持ち、`router/index.js` の
   `beforeEach` でガードする。401 は `main.js` で登録したハンドラが一括でログイン画面へ遷移させる。
@@ -166,6 +169,9 @@ vendor/bin/phpunit --group known-bug    # 既知の不具合を記録したテ�
   `FormDAO.update` は `id` が無いと新規作成になるため、`/form` からの保存も上限の対象。上限を下げても既存データは
   消さない。超過時は 409 + `{"message":"USER_LIMIT_EXCEEDED" | "FORM_LIMIT_EXCEEDED"}`。現在数と上限は
   `GET /group/usage`（adminUi の `composables/useGroupUsage.js`）。
+- formApi は JWT の `user_group` に属するフォームだけを扱う（`FormController` がグループを取り出し、`FormExecuteService` →
+  `FormDAO.findByHashedId(userGroup, hashedFormId)`）。別グループのフォームは 404、グループの無い JWT は 403。
+  `FormDAO.get(hashedFormId)`（グループ条件なし）はレシーバからの入力に使わないこと。
 - グループコード `list` / `new` は `/system/group/*` のルートと衝突するため予約語。
 - システム管理者は `/system/group/:group_code/user`（`SystemUserController`、管理画面は
   `/system/group/:group_code/user`）で任意のグループ（停止中も含む）のユーザーを管理できる。グループ管理者用の

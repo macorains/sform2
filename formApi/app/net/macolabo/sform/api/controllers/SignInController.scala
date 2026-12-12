@@ -36,7 +36,7 @@ class SignInController @Inject() (
   def auth: Action[AnyContent] = Secure("DirectFormClient") { implicit request: Request[AnyContent] =>
     val profiles = getProfiles(controllerComponents)(request)
     profiles.asScala.toList.headOption.map(profile => {
-      configuration.getOptional[String]("sform.jwt.secret").map(jwtSecret => {
+      configuration.getOptional[String]("sform.jwt.secret").filter(_.nonEmpty).map(jwtSecret => {
         val generator = new JwtGenerator(new SecretSignatureConfiguration(jwtSecret))
         val token = generator.generate(profile)
         Ok(Json.toJson(token)).withHeaders("X-Auth-Token" -> token)

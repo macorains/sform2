@@ -18,6 +18,14 @@ trait FormDAO {
    */
   def get(hashedFormId: String)(implicit session: DBSession) :Option[Form]
 
+  /**
+   * グループに属するフォームだけを hashed_id で取得する（FormAPI用）
+   * @param userGroup ユーザーグループ（レシーバの JWT のグループ）
+   * @param hashedFormId フォームのhashed_id
+   * @return フォームデータ。別グループのフォームは None
+   */
+  def findByHashedId(userGroup: String, hashedFormId: String)(implicit session: DBSession): Option[Form]
+
   /** HashedIdによるフォーム取得 */
   def getByHashedId(userGroup: String, hashed_id: String)(implicit session: DBSession): Option[FormGetResponse]
 
