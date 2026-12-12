@@ -33,4 +33,18 @@ class FormControllerUserGroupSpec extends PlaySpec {
       FormController.userGroupOf(Nil) mustBe None
     }
   }
+
+  "activeUserGroupOf" must {
+    "グループが有効なら返す" in {
+      FormController.activeUserGroupOf(List(profileWith(Some("hoge"))), _ == "hoge") mustBe Some("hoge")
+    }
+
+    "停止中・未登録のグループは None（発行済みの JWT でも拒否する）" in {
+      FormController.activeUserGroupOf(List(profileWith(Some("hoge"))), _ => false) mustBe None
+    }
+
+    "グループが無いプロファイルは有効判定をせず None" in {
+      FormController.activeUserGroupOf(List(profileWith(None)), _ => fail("呼ばれないはず")) mustBe None
+    }
+  }
 }

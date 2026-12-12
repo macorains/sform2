@@ -3,6 +3,7 @@ package net.macolabo.sform.api.controllers
 import java.net.InetAddress
 
 import javax.inject.Inject
+import net.macolabo.sform2.domain.models.daos.GroupDAO
 import net.macolabo.sform2.domain.services.Form.FormExecuteService
 import org.pac4j.core.profile.UserProfile
 import org.pac4j.play.scala.{Security, SecurityComponents}
@@ -15,6 +16,7 @@ import scala.concurrent.ExecutionContext
 class FormController @Inject()(
                                 val controllerComponents: SecurityComponents,
                                 formExecuteService: FormExecuteService,
+                                groupDAO: GroupDAO,
                               )(
                                 implicit
                                 webJarsUtil: WebJarsUtil,
@@ -93,9 +95,12 @@ class FormController @Inject()(
   /**
     * JWT のグループ（SignInController が発行時に入れた user_group）を取り出して block に渡す。
     * フォームはこのグループに属するものだけを扱うので、取り出せない JWT は拒否する。
+    * 停止したグループは /signin だけでなく発行済みの JWT でも使えないよう、リクエストごとに m_group を確認する。
     */
   private def withUserGroup(profiles: List[UserProfile])(block: String => Result): Result =
-    FormController.userGroupOf(profiles).map(block).getOrElse(Forbidden)
+    FormController.activeUserGroupOf(profiles, isActiveGroup).map(block).getOrElse(Forbidden)
+
+  private def isActiveGroup(groupCode: String): Boolean = groupDAO.get(groupCode).exists(_.isActive)
 
   /**
     * js取得
@@ -103,7 +108,9 @@ class FormController @Inject()(
     * @return
     */
   def getjs(path: String): Action[AnyContent] = Secure("HeaderClient") { implicit request =>
-    Ok(net.macolabo.sform.api.views.js.forminput.render(path)).as("text/javascript")
+    withUserGroup(request.profiles) { _ =>
+      Ok(net.macolabo.sform.api.views.js.forminput.render(path)).as("text/javascript")
+    }
   }
 }
 
@@ -114,4 +121,8 @@ object FormController {
       .flatMap(p => Option(p.getAttribute("user_group")))
       .map(_.toString.trim)
       .filter(_.nonEmpty)
+
+  /** JWT のプロファイルからグループを取り出し、有効（停止していない）なときだけ返す */
+  def activeUserGroupOf(profiles: List[UserProfile], isActive: String => Boolean): Option[String] =
+    userGroupOf(profiles).filter(isActive)
 }
