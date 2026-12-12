@@ -38,11 +38,11 @@ class FormExecuteServiceSpec
       val f: Form = testForm
       val c: List[FormCol] = List(testFormCol(1, "fuga", "fuga", 1, 1))
 
-      when(mockFormDAO.get(eqTo("hoge"))(*)).thenReturn(Option(f))
+      when(mockFormDAO.findByHashedId(eqTo("Admin"), eqTo("hoge"))(*)).thenReturn(Option(f))
       when(mockFormColDAO.getList(eqTo(BigInt(1)))(*)).thenReturn(c)
       val formService = new FormExecuteService(mockCache, mockFormDAO, mockFormColDAO, mockFormColSelectDAO, mockFormColValidationDAO, mockPostdataDAO, mockActor)
       val loadRequest = Json.parse("{\"hashed_form_id\":\"hoge\", \"receiver_path\":\"http://\", \"cache_id\":null}")
-      val result = formService.load(loadRequest, "")
+      val result = formService.load(loadRequest, "", "Admin")
 
       // 生成されたHTMLを表示
       println("*** FormExecuteService.load ***")
@@ -68,7 +68,7 @@ class FormExecuteServiceSpec
       val c: List[FormCol] = List(testFormCol(1, "fuga", "fuga", 1, 1))
       val v: FormColValidation = testFormColValidation(1, 1, None, None, None, None, 1, required = true)
 
-      when(mockFormDAO.get(eqTo("hoge"))(*)).thenReturn(Option(f))
+      when(mockFormDAO.findByHashedId(eqTo("Admin"), eqTo("hoge"))(*)).thenReturn(Option(f))
       when(mockFormColDAO.getList(eqTo(BigInt(1)))(*)).thenReturn(c)
       when(mockFormColValidationDAO.get(eqTo("Admin"),eqTo(BigInt(1)),eqTo(BigInt(1)))(*)).thenReturn(Option(v))
       val formService = new FormExecuteService(mockCache, mockFormDAO, mockFormColDAO, mockFormColSelectDAO, mockFormColValidationDAO, mockPostdataDAO, mockActor)
@@ -82,7 +82,7 @@ class FormExecuteServiceSpec
            |  "cache_id":"foo"
            |}
            |""".stripMargin
-      val result = formService.validate(Json.parse(validateRequestJson), "")
+      val result = formService.validate(Json.parse(validateRequestJson), "", "Admin")
       println("*** FormExecuteService.validate without errors ***")
       println(result)
 
@@ -127,7 +127,7 @@ class FormExecuteServiceSpec
         testFormColValidation(7, 7, None, None, None, None, 1, required = true),
       )
 
-      when(mockFormDAO.get(eqTo("hoge"))(*)).thenReturn(Option(f))
+      when(mockFormDAO.findByHashedId(eqTo("Admin"), eqTo("hoge"))(*)).thenReturn(Option(f))
       when(mockFormColDAO.getList(eqTo(BigInt(1)))(*)).thenReturn(c)
 
       c.foreach(col => {
@@ -152,7 +152,7 @@ class FormExecuteServiceSpec
            |  "cache_id":"foo"
            |}
            |""".stripMargin
-      val result = formService.validate(Json.parse(validateRequestJson), "")
+      val result = formService.validate(Json.parse(validateRequestJson), "", "Admin")
       println("*** FormExecuteService.validate with errors ***")
       println(result)
 
@@ -188,7 +188,7 @@ class FormExecuteServiceSpec
         testFormCol(7, "fuga7", "fuga7", 7, 1),
       )
 
-      when(mockFormDAO.get(eqTo("hoge"))(*)).thenReturn(Option(f))
+      when(mockFormDAO.findByHashedId(eqTo("Admin"), eqTo("hoge"))(*)).thenReturn(Option(f))
       when(mockFormColDAO.getList(eqTo(BigInt(1)))(*)).thenReturn(c)
 
       val formService = new FormExecuteService(mockCache, mockFormDAO, mockFormColDAO, mockFormColSelectDAO, mockFormColValidationDAO, mockPostdataDAO, mockActor)
@@ -208,7 +208,7 @@ class FormExecuteServiceSpec
            |  "cache_id":"foo"
            |}
            |""".stripMargin
-      val result = formService.confirm(Json.parse(confirmRequestJson), "")
+      val result = formService.confirm(Json.parse(confirmRequestJson), "", "Admin")
       println("*** FormExecuteService.confirm ***")
       println(result)
     }
@@ -222,7 +222,8 @@ class FormExecuteServiceSpec
         val mockCache = mock[SyncCacheApi]
         val mockFormDAO = mock[FormDAO]
         val mockPostdataDAO = mock[PostdataDAO]
-        when(mockFormDAO.get(*)(*)).thenReturn(Option(testForm))
+        when(mockFormDAO.findByHashedId(*, *)(*)).thenReturn(None)
+        when(mockFormDAO.findByHashedId(eqTo("Admin"), eqTo("hoge"))(*)).thenReturn(Option(testForm))
         when(mockCache.get[FormPostRequest](eqTo(cacheId))(*)).thenReturn(cached)
         when(mockPostdataDAO.save(*, *)(*)).thenReturn(1L)
         val formService = new FormExecuteService(mockCache, mockFormDAO, mock[FormColDAO], mock[FormColSelectDAO], mock[FormColValidationDAO], mockPostdataDAO, TestProbe().ref)
@@ -233,7 +234,7 @@ class FormExecuteServiceSpec
         val (formService, mockCache, mockPostdataDAO) =
           setUp(Some(FormPostRequest("hoge", Some(Json.obj("fuga" -> "1")), None)))
 
-        formService.complete(completeRequest("hoge"), "").nonEmpty mustBe true
+        formService.complete(completeRequest("hoge"), "", "Admin").nonEmpty mustBe true
         verify(mockPostdataDAO).save(eqTo("hoge"), eqTo("""{"fuga":"1"}"""))(*)
         verify(mockCache).remove(cacheId)
       }
@@ -242,7 +243,16 @@ class FormExecuteServiceSpec
         val (formService, mockCache, mockPostdataDAO) =
           setUp(Some(FormPostRequest("other-form", Some(Json.obj("fuga" -> "1")), None)))
 
-        formService.complete(completeRequest("hoge"), "") mustBe None
+        formService.complete(completeRequest("hoge"), "", "Admin") mustBe None
+        verify(mockPostdataDAO, never).save(*, *)(*)
+        verify(mockCache, never).remove(*)
+      }
+
+      "別グループのフォームは見つからない扱いにし、保存しない" in {
+        val (formService, mockCache, mockPostdataDAO) =
+          setUp(Some(FormPostRequest("hoge", Some(Json.obj("fuga" -> "1")), None)))
+
+        formService.complete(completeRequest("hoge"), "", "OtherGroup") mustBe None
         verify(mockPostdataDAO, never).save(*, *)(*)
         verify(mockCache, never).remove(*)
       }
@@ -250,7 +260,7 @@ class FormExecuteServiceSpec
       "キャッシュが無ければ保存しない" in {
         val (formService, _, mockPostdataDAO) = setUp(None)
 
-        formService.complete(completeRequest("hoge"), "") mustBe None
+        formService.complete(completeRequest("hoge"), "", "Admin") mustBe None
         verify(mockPostdataDAO, never).save(*, *)(*)
       }
     }

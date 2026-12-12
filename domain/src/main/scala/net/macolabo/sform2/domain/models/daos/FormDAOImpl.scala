@@ -30,7 +30,13 @@ class FormDAOImpl extends FormDAO {
    * @param hashedFormId フォームのhashed_id
    * @return フォームデータ
    */
-  def get(hashedFormId: String)(implicit session: DBSession) :Option[Form] = {
+  def get(hashedFormId: String)(implicit session: DBSession) :Option[Form] =
+    selectFormForApi(hashedFormId, None)
+
+  def findByHashedId(userGroup: String, hashedFormId: String)(implicit session: DBSession): Option[Form] =
+    selectFormForApi(hashedFormId, Some(userGroup))
+
+  private def selectFormForApi(hashedFormId: String, userGroup: Option[String])(implicit session: DBSession): Option[Form] = {
     val f = Form.syntax("f")
     withSQL(
       select(
@@ -54,8 +60,7 @@ class FormDAOImpl extends FormDAO {
         f.modified
       )
         .from(Form as f)
-        .where
-        .eq(f.hashed_id, hashedFormId)
+        .where(sqls.eq(f.hashed_id, hashedFormId).and(userGroup.map(g => sqls.eq(f.user_group, g))))
     ).map(rs => Form(rs)).single().apply()
   }
 

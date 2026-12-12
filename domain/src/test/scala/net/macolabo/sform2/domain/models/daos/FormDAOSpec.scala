@@ -65,4 +65,15 @@ class FormDAOSpec extends FixtureAnyFlatSpec with AutoRollback with SformTestHel
     assert(formdata.created.withZoneSameInstant(ZoneId.of("UTC")).equals(ZonedDateTime.of(2020, 8, 1, 12, 0, 0, 0, ZoneId.of("UTC"))))
     assert(formdata.modified.withZoneSameInstant(ZoneId.of("UTC")).equals(ZonedDateTime.of(2020, 8, 1, 12, 0, 0, 0, ZoneId.of("UTC"))))
   }
+
+  it should "select a form only in the given group" in { implicit session =>
+    val formDAO = new FormDAOImpl()
+
+    assert(formDAO.findByHashedId("hoge", "test").map(_.hashed_id).contains("test"))
+    // group_code は大文字小文字を区別しない
+    assert(formDAO.findByHashedId("HOGE", "test").nonEmpty)
+    // 別グループのフォームは見つからない
+    assert(formDAO.findByHashedId("other", "test").isEmpty)
+    assert(formDAO.findByHashedId("hoge", "unknown").isEmpty)
+  }
 }

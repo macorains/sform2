@@ -55,13 +55,16 @@ class FormExecuteService @Inject()(
    *   </div>
    * </div>
    *
+   * フォームはレシーバの JWT のグループに属するものだけを扱い、それ以外は見つからない（None）扱いにする（validate / confirm / complete も同じ）。
+   *
    * @param load_request リクエスト
    * @param host ホスト
+   * @param userGroup レシーバの JWT のグループ
    */
-  def load(load_request: JsValue, host: String): Option[String] = {
+  def load(load_request: JsValue, host: String, userGroup: String): Option[String] = {
     DB.localTx(implicit session => {
       load_request.validate[FormLoadRequest].map(request => {
-        formDAO.get(request.hashed_form_id).map(formdata => {
+        formDAO.findByHashedId(userGroup, request.hashed_form_id).map(formdata => {
           // form.getForm(request.hashed_form_id).map(formdata => {
           createInputForm(formdata, FormExecuteService.validCacheId(request.cache_id), Map.empty[String, String])
         })
@@ -73,11 +76,12 @@ class FormExecuteService @Inject()(
    * バリデート
    * @param post_request リクエスト
    * @param host ホスト名
+   * @param userGroup レシーバの JWT のグループ
    */
-  def validate(post_request: JsValue, host: String): Option[FormValidateResultResponse] = {
+  def validate(post_request: JsValue, host: String, userGroup: String): Option[FormValidateResultResponse] = {
     DB.localTx(implicit session => {
       post_request.validate[FormPostRequest].map(request => {
-        formDAO.get(request.hashed_form_id).map(formdata => {
+        formDAO.findByHashedId(userGroup, request.hashed_form_id).map(formdata => {
           val validateResult = formColDAO.getList(formdata.id).flatMap(formCol => validateCols(formCol, request.postdata)).filter(c => c._2.nonEmpty).toMap
           val cache_id = setValidateCache(request, validateResult)
           FormValidateResultResponse(cache_id, validateResult)
@@ -89,11 +93,11 @@ class FormExecuteService @Inject()(
   /**
    * 確認画面HTML取得
    */
-  def confirm(post_request: JsValue, host: String): Option[String] = {
+  def confirm(post_request: JsValue, host: String, userGroup: String): Option[String] = {
     // TODO Validate経由ではない呼び出しにも対応させる
     DB.localTx(implicit session => {
       post_request.validate[FormPostRequest].map(request => {
-        formDAO.get(request.hashed_form_id).map(formdata => {
+        formDAO.findByHashedId(userGroup, request.hashed_form_id).map(formdata => {
           createConfirmForm(formdata, request.postdata, FormExecuteService.validCacheId(request.cache_id))
         })
       }).getOrElse(None)
@@ -103,10 +107,10 @@ class FormExecuteService @Inject()(
   /**
    * フォームデータ送信＆完了画面HTML取得
    */
-  def complete(post_request: JsValue, host: String): Option[String] = {
+  def complete(post_request: JsValue, host: String, userGroup: String): Option[String] = {
     DB.localTx(implicit session => {
       post_request.validate[FormPostRequest].map(request => {
-        formDAO.get(request.hashed_form_id).map(formdata => {
+        formDAO.findByHashedId(userGroup, request.hashed_form_id).map(formdata => {
           FormExecuteService.validCacheId(request.cache_id).flatMap(cid => {
             cachedPostRequest(Some(cid), request.hashed_form_id).flatMap(formPostRequest => {
               formPostRequest.postdata.map(postdata => {

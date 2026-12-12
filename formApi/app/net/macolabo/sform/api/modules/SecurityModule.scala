@@ -22,6 +22,8 @@ import org.pac4j.play.{CallbackController, LogoutController}
 import play.api.{Configuration, Environment}
 
 import java.nio.charset.StandardCharsets
+import java.security.SecureRandom
+import java.util.Base64
 
 /**
  * Guice DI module to be included in application.conf
@@ -72,7 +74,7 @@ class SecurityModule(environment: Environment, configuration: Configuration) ext
   @Provides
   def provideHeaderClient: HeaderClient = {
     val jwtAuthenticator = new JwtAuthenticator()
-    jwtAuthenticator.addSignatureConfiguration(new SecretSignatureConfiguration("12345678901234567890123456789012"))
+    jwtAuthenticator.addSignatureConfiguration(new SecretSignatureConfiguration(SecurityModule.jwtVerificationSecret(configuration)))
     val client = new HeaderClient()
     client.setHeaderName("X-Auth-Token")
     client.setAuthenticator(jwtAuthenticator)
@@ -92,4 +94,18 @@ class SecurityModule(environment: Environment, configuration: Configuration) ext
     config.setHttpActionAdapter(new DemoHttpActionAdapter())
     config
   }
+}
+
+object SecurityModule {
+  /**
+   * JWT の検証に使う秘密鍵。SignInController が署名に使う sform.jwt.secret と同じものにする。
+   * JWT の user_group でフォームのグループを判定するため、ソースに書いた固定値は使わない（誰でも JWT を偽造できてしまう）。
+   * 未設定のときは /signin も JWT を発行できないので、どの JWT も検証に通らないよう起動ごとのランダム値にする。
+   */
+  def jwtVerificationSecret(configuration: Configuration): String =
+    configuration.getOptional[String]("sform.jwt.secret").filter(_.nonEmpty).getOrElse {
+      val bytes = new Array[Byte](32)
+      new SecureRandom().nextBytes(bytes)
+      Base64.getEncoder.encodeToString(bytes)
+    }
 }
