@@ -173,13 +173,13 @@ class FormExecuteServiceSpec
       def confirmRequest(hashedFormId: String, postedValue: String, cid: String = cacheId) =
         Json.obj("hashed_form_id" -> hashedFormId, "postdata" -> Json.obj("fuga" -> postedValue), "cache_id" -> cid)
 
-      def setUp(cached: Option[FormPostRequest]) = {
+      def setUp(cached: Option[FormPostRequest], colType: Int = 1) = {
         val mockCache = mock[SyncCacheApi]
         val mockFormDAO = mock[FormDAO]
         val mockFormColDAO = mock[FormColDAO]
         when(mockFormDAO.findByHashedId(*, *)(*)).thenReturn(None)
         when(mockFormDAO.findByHashedId(eqTo("Admin"), eqTo("hoge"))(*)).thenReturn(Option(testForm))
-        when(mockFormColDAO.getList(eqTo(BigInt(1)))(*)).thenReturn(List(testFormCol(1, "fuga", "fuga", 1, 1)))
+        when(mockFormColDAO.getList(eqTo(BigInt(1)))(*)).thenReturn(List(testFormCol(1, "fuga", "fuga", 1, colType)))
         when(mockCache.get[FormPostRequest](*)(*)).thenReturn(None)
         when(mockCache.get[FormPostRequest](eqTo(cacheId))(*)).thenReturn(cached)
         new FormExecuteService(mockCache, mockFormDAO, mockFormColDAO, mock[FormColSelectDAO], mock[FormColValidationDAO], mock[PostdataDAO], TestProbe().ref)
@@ -193,6 +193,13 @@ class FormExecuteServiceSpec
         result must include("validated")
         result must not include "tampered"
         result must include(s"""value="$cacheId"""")
+      }
+
+      "テキストエリアの複数行の値は、改行を <br> にして表示する" in {
+        val formService = setUp(Some(FormPostRequest("hoge", Some(Json.obj("fuga" -> "1行目\n2行目")), None)), colType = 5)
+
+        val result = formService.confirm(confirmRequest("hoge", "tampered"), "", "Admin").get
+        result must include("""<span id="fuga">1行目<br>2行目</span>""")
       }
 
       "キャッシュが無ければ確認画面ではなく空の入力画面を返す" in {
