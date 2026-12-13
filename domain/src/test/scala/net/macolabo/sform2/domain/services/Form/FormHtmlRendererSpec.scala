@@ -69,6 +69,22 @@ class FormHtmlRendererSpec extends PlaySpec with Matchers {
       html must include("""id="name" name="name" value="山田"""")
       html must include("氏名は必須です")
     }
+
+    "入力項目ごとに、レシーバの JS が探す id（sform-col-error-<項目ID>）のエラー表示欄を出力する" in {
+      val html = FormHtmlRenderer.inputForm(None, cols, Map.empty, Map("name" -> "氏名は必須です"))
+      html must include("""<div class="sform-col-input-error" id="sform-col-error-name">氏名は必須です</div>""")
+      Seq("color", "hobby", "note").foreach { id =>
+        html must include(s"""<div class="sform-col-input-error" id="sform-col-error-$id"></div>""")
+      }
+      html must not include "sform-col-error-hid"
+      html must not include "sform-col-error-disp"
+      divBalanced(html)
+    }
+
+    "エラー表示欄の id は項目IDをエスケープする" in {
+      val html = FormHtmlRenderer.inputForm(None, Seq(RenderCol("名", "a\"b", 1, None, Nil)), Map.empty, Map.empty)
+      html must include("""id="sform-col-error-a&quot;b"""")
+    }
   }
 
   "confirmForm" must {

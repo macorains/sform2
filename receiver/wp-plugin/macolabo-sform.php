@@ -106,6 +106,8 @@ function msform_js_footer(){
             if (confirmButton.prop('disabled')) return;
             confirmButton.prop('disabled', true);
             msformClearError();
+            // 前回の「次へ」で表示した項目のエラーを消す（validate OK でも confirm 失敗で画面が残る場合があるので、ここで消す）
+            jQuery('div.sform_wrapper .sform-col-input-error').empty();
 
             var tmpData = {};
             // フォーム入力内容でjson作る
@@ -237,9 +239,15 @@ function msform_js_footer(){
                         // validate ng なら入力フォームにエラーメッセージを追加
                         confirmButton.prop('disabled', false);
                         Object.keys(response_data.validate_result).forEach(function(k){
-                            var errorElement = jQuery('#sform-col-error-' + k)[0];
+                            // 項目IDはセレクタとして解釈させない（記号を含む ID でも探せるように）
+                            var errorElement = document.getElementById('sform-col-error-' + k);
                             if (errorElement) {
-                                errorElement.textContent = response_data.validate_result[k];
+                                // 複数のエラーは formApi が <br> 区切りで返す。HTML としては解釈せず、文言は text node で設定する。
+                                // そのため文言に含まれる項目名に HTML（装飾タグ・実体参照）を書いていると、エラー欄ではそのまま文字として出る（安全側に割り切る）
+                                String(response_data.validate_result[k]).split('<br>').forEach(function(message, i){
+                                    if (i > 0) errorElement.appendChild(document.createElement('br'));
+                                    errorElement.appendChild(document.createTextNode(message));
+                                });
                             } else {
                                 console.error('error element not found: ' + k, response_data.validate_result[k]);
                             }

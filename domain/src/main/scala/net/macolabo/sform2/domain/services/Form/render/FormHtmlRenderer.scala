@@ -133,9 +133,7 @@ object FormHtmlRenderer {
            |      <div class="sform-col-name">${formCol.name}</div>
            |        <div class="sform-col-input">
            |          <input class="sform-col-form-text" type="text" id="${formCol.col_id}" name="${formCol.col_id}" value="${esc(posted_value)}">
-           |          <div class="sform-col-input-error">
-           |            ${validate_result.getOrElse(formCol.col_id, "")}
-           |          </div>
+           |          ${errorDiv(formCol.col_id, validate_result)}
            |       </div>
            |    </div>"""
       case t if t == FormColType_Combo.col_type =>
@@ -147,9 +145,7 @@ object FormHtmlRenderer {
            |          <select class="sform-col-form-text" name="${formCol.col_id}" id="${formCol.col_id}">
            |            $options
            |          </select>
-           |          <div class="sform-col-input-error">
-           |            ${validate_result.getOrElse(formCol.col_id, "")}
-           |          </div>
+           |          ${errorDiv(formCol.col_id, validate_result)}
            |       </div>
            |    </div>"""
       case t if t == FormColType_Checkbox.col_type =>
@@ -161,9 +157,7 @@ object FormHtmlRenderer {
            |          <div class="sform-col-form-checkbox" id="${formCol.col_id}">
            |            $options
            |          </div>
-           |          <div class="sform-col-input-error">
-           |            ${validate_result.getOrElse(formCol.col_id, "")}
-           |          </div>
+           |          ${errorDiv(formCol.col_id, validate_result)}
            |       </div>
            |    </div>"""
       case t if t == FormColType_Radio.col_type =>
@@ -175,9 +169,7 @@ object FormHtmlRenderer {
            |          <div class="sform-col-form-radio" id="${formCol.col_id}">
            |            $options
            |          </div>
-           |          <div class="sform-col-input-error">
-           |            ${validate_result.getOrElse(formCol.col_id, "")}
-           |          </div>
+           |          ${errorDiv(formCol.col_id, validate_result)}
            |       </div>
            |    </div>"""
       case t if t == FormColType_TextArea.col_type =>
@@ -188,9 +180,7 @@ object FormHtmlRenderer {
            |        <div class="sform-col-input">
            |          <textarea class="sform-col-form-text" name="${formCol.col_id}" id="${formCol.col_id}">
            |${esc(posted_value)}</textarea>
-           |          <div class="sform-col-input-error">
-           |            ${validate_result.getOrElse(formCol.col_id, "")}
-           |          </div>
+           |          ${errorDiv(formCol.col_id, validate_result)}
            |       </div>
            |    </div>"""
       case t if t == FormColType_Hidden.col_type =>
@@ -205,6 +195,13 @@ object FormHtmlRenderer {
            |    </div>"""
     }
   }
+
+  /**
+   * 項目のエラーメッセージ表示欄。レシーバの JS は「次へ」押下時のエラーを id（sform-col-error-<項目ID>）で探して表示するので、id を変えないこと。
+   * エラーメッセージは formApi が生成する文言（複数ある場合は <br> 区切り）なのでそのまま埋め込む。
+   */
+  private def errorDiv(colId: String, validateResult: Map[String, String]): String =
+    s"""<div class="sform-col-input-error" id="sform-col-error-${esc(colId)}">${validateResult.getOrElse(colId, "")}</div>"""
 
   private def confirmCol(formColData: RenderCol, postValue: String): String = {
     formColData.col_type match {
