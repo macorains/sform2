@@ -236,10 +236,17 @@ function msform_js_footer(){
                     } else {
                         // validate ng なら入力フォームにエラーメッセージを追加
                         confirmButton.prop('disabled', false);
+                        // 前回の「次へ」で表示したエラーは、直っている項目もあるので一旦すべて消す
+                        jQuery('div.sform_wrapper .sform-col-input-error').empty();
                         Object.keys(response_data.validate_result).forEach(function(k){
-                            var errorElement = jQuery('#sform-col-error-' + k)[0];
+                            // 項目IDはセレクタとして解釈させない（記号を含む ID でも探せるように）
+                            var errorElement = document.getElementById('sform-col-error-' + k);
                             if (errorElement) {
-                                errorElement.textContent = response_data.validate_result[k];
+                                // 複数のエラーは formApi が <br> 区切りで返す。HTML としては解釈せず、文言は textContent で設定する
+                                String(response_data.validate_result[k]).split('<br>').forEach(function(message, i){
+                                    if (i > 0) errorElement.appendChild(document.createElement('br'));
+                                    errorElement.appendChild(document.createTextNode(message));
+                                });
                             } else {
                                 console.error('error element not found: ' + k, response_data.validate_result[k]);
                             }

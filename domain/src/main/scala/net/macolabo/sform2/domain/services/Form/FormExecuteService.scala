@@ -38,7 +38,7 @@ class FormExecuteService @Inject()(
    *     <div class="sform-col-name">項目名</div>
    *     <div class="sform-col-input">
    *       <input type="text" name="hoge">
-   *       <div class="sform-col-input-error">エラーメッセージ</div>
+   *       <div class="sform-col-input-error" id="sform-col-error-hoge">エラーメッセージ</div>
    *     </div>
    *
    *     <!-- 表示テキストを出力の場合 -->
