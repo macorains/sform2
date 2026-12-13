@@ -92,13 +92,19 @@ class FormExecuteService @Inject()(
 
   /**
    * 確認画面HTML取得
+   *
+   * 表示するのはリクエストの postdata ではなく、validate でキャッシュした（入力チェック済みで complete が保存する）送信データ。
+   * キャッシュが無い（validate を経ていない、別フォームのキャッシュ ID、保存済みで消えた等）場合は確認画面を出さず、空の入力画面を返す。
    */
   def confirm(post_request: JsValue, host: String, userGroup: String): Option[String] = {
-    // TODO Validate経由ではない呼び出しにも対応させる
     DB.localTx(implicit session => {
       post_request.validate[FormPostRequest].map(request => {
         formDAO.findByHashedId(userGroup, request.hashed_form_id).map(formdata => {
-          createConfirmForm(formdata, request.postdata, FormExecuteService.validCacheId(request.cache_id))
+          val cacheId = FormExecuteService.validCacheId(request.cache_id)
+          cachedPostRequest(cacheId, request.hashed_form_id).flatMap(_.postdata) match {
+            case Some(postdata) => createConfirmForm(formdata, postdata, cacheId)
+            case None => createInputForm(formdata, None, Map.empty[String, String])
+          }
         })
       }).getOrElse(None)
     })
@@ -211,9 +217,9 @@ class FormExecuteService @Inject()(
   /**
    * 確認画面作成
    */
-  def createConfirmForm(formData: Form, postData: Option[JsValue], cacheId: Option[String]): String = {
+  def createConfirmForm(formData: Form, postData: JsValue, cacheId: Option[String]): String = {
     val cols = loadRenderCols(formData.id)
-    FormHtmlRenderer.confirmForm(formData.confirm_header, cols, postData.map(toPostedValues(cols, _)), cacheId)
+    FormHtmlRenderer.confirmForm(formData.confirm_header, cols, Some(toPostedValues(cols, postData)), cacheId)
   }
 
   /**

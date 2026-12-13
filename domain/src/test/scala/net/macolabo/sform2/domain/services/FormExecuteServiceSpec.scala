@@ -168,49 +168,64 @@ class FormExecuteServiceSpec
       resultContent.validate_result.nonEmpty mustBe true
     }
 
-    "FormExecuteService.confirm" in {
-      val mockCache = mock[SyncCacheApi]
-      val mockFormDAO = mock[FormDAO]
-      val mockFormColDAO = mock[FormColDAO]
-      val mockFormColSelectDAO = mock[FormColSelectDAO]
-      val mockFormColValidationDAO = mock[FormColValidationDAO]
-      val mockPostdataDAO = mock[PostdataDAO]
-      val mockActor = TestActorRef[TransferReceiver]
+    "FormExecuteService.confirm" must {
+      val cacheId = "0f8fad5b-d9cb-469f-a165-70867728950e"
+      def confirmRequest(hashedFormId: String, postedValue: String, cid: String = cacheId) =
+        Json.obj("hashed_form_id" -> hashedFormId, "postdata" -> Json.obj("fuga" -> postedValue), "cache_id" -> cid)
 
-      val f: Form = testForm
-      val c: List[FormCol] = List(
-        testFormCol(1, "fuga1", "fuga1", 1, 1),
-        testFormCol(2, "fuga2", "fuga2", 2, 1),
-        testFormCol(3, "fuga3", "fuga3", 3, 1),
-        testFormCol(4, "fuga4", "fuga4", 4, 1),
-        testFormCol(5, "fuga5", "fuga5", 5, 1),
-        testFormCol(6, "fuga6", "fuga6", 6, 1),
-        testFormCol(7, "fuga7", "fuga7", 7, 1),
-      )
+      def setUp(cached: Option[FormPostRequest]) = {
+        val mockCache = mock[SyncCacheApi]
+        val mockFormDAO = mock[FormDAO]
+        val mockFormColDAO = mock[FormColDAO]
+        when(mockFormDAO.findByHashedId(*, *)(*)).thenReturn(None)
+        when(mockFormDAO.findByHashedId(eqTo("Admin"), eqTo("hoge"))(*)).thenReturn(Option(testForm))
+        when(mockFormColDAO.getList(eqTo(BigInt(1)))(*)).thenReturn(List(testFormCol(1, "fuga", "fuga", 1, 1)))
+        when(mockCache.get[FormPostRequest](*)(*)).thenReturn(None)
+        when(mockCache.get[FormPostRequest](eqTo(cacheId))(*)).thenReturn(cached)
+        new FormExecuteService(mockCache, mockFormDAO, mockFormColDAO, mock[FormColSelectDAO], mock[FormColValidationDAO], mock[PostdataDAO], TestProbe().ref)
+      }
 
-      when(mockFormDAO.findByHashedId(eqTo("Admin"), eqTo("hoge"))(*)).thenReturn(Option(f))
-      when(mockFormColDAO.getList(eqTo(BigInt(1)))(*)).thenReturn(c)
+      "リクエストの postdata ではなく、バリデート済みとしてキャッシュした値を表示する" in {
+        val formService = setUp(Some(FormPostRequest("hoge", Some(Json.obj("fuga" -> "validated")), None)))
 
-      val formService = new FormExecuteService(mockCache, mockFormDAO, mockFormColDAO, mockFormColSelectDAO, mockFormColValidationDAO, mockPostdataDAO, mockActor)
-      val confirmRequestJson =
-        s"""
-           |{
-           |  "hashed_form_id":"hoge",
-           |  "postdata": {
-           |    "fuga1":"4",
-           |    "fuga2":"1",
-           |    "fuga3":"6",
-           |    "fuga4":"aaaaa",
-           |    "fuga5":"b",
-           |    "fuga6":"hogehoge",
-           |    "fuga7":""
-           |  },
-           |  "cache_id":"foo"
-           |}
-           |""".stripMargin
-      val result = formService.confirm(Json.parse(confirmRequestJson), "", "Admin")
-      println("*** FormExecuteService.confirm ***")
-      println(result)
+        val result = formService.confirm(confirmRequest("hoge", "tampered"), "", "Admin").get
+        result must include("sform_button_submit")
+        result must include("validated")
+        result must not include "tampered"
+        result must include(s"""value="$cacheId"""")
+      }
+
+      "キャッシュが無ければ確認画面ではなく空の入力画面を返す" in {
+        val formService = setUp(None)
+
+        val result = formService.confirm(confirmRequest("hoge", "unvalidated"), "", "Admin").get
+        result must include("sform_button_confirm")
+        result must not include "sform_button_submit"
+        result must not include "unvalidated"
+      }
+
+      "別のフォームでバリデートしたキャッシュは使わず、入力画面を返す" in {
+        val formService = setUp(Some(FormPostRequest("other-form", Some(Json.obj("fuga" -> "other")), None)))
+
+        val result = formService.confirm(confirmRequest("hoge", "tampered"), "", "Admin").get
+        result must not include "sform_button_submit"
+        result must not include "other"
+        result must not include "tampered"
+      }
+
+      "UUID でないキャッシュ ID は無いものとして扱い、入力画面を返す" in {
+        val formService = setUp(Some(FormPostRequest("hoge", Some(Json.obj("fuga" -> "validated")), None)))
+
+        val result = formService.confirm(confirmRequest("hoge", "tampered", "foo"), "", "Admin").get
+        result must not include "sform_button_submit"
+        result must not include "tampered"
+      }
+
+      "別グループのフォームは見つからない扱いにする" in {
+        val formService = setUp(Some(FormPostRequest("hoge", Some(Json.obj("fuga" -> "validated")), None)))
+
+        formService.confirm(confirmRequest("hoge", "tampered"), "", "OtherGroup") mustBe None
+      }
     }
 
     "FormExecuteService.complete" must {

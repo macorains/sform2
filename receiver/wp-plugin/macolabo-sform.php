@@ -63,6 +63,9 @@ function msform_js_footer(){
                 }
                 message = '短時間に連続して操作されたため、処理を受け付けられませんでした。' + wait + '再度お試しください。';
             }
+            msformShowMessage(message);
+        }
+        function msformShowMessage(message) {
             var box = jQuery('div.sform_wrapper .sform-error-message');
             if (box.length === 0) {
                 box = jQuery('<div class="sform-error-message" role="alert"></div>');
@@ -148,6 +151,13 @@ function msform_js_footer(){
                                 if (response_data === null) return msformFail(confirmButton);
                                 console.log('*** confirm result***')
                                 console.log(response)
+                                // バリデート済みのデータが formApi に無い（期限切れ・保存済みなど）と、確認画面ではなく空の入力画面が返る。
+                                // その場合は画面を置き換えず（入力内容を残す）、もう一度「次へ」を押してもらう
+                                if (jQuery('<div>').append(jQuery.parseHTML(response_data)).find('#sform_button_submit').length === 0) {
+                                    msformShowMessage('入力内容を確認できませんでした。お手数ですが、もう一度「次へ」を押してください。');
+                                    confirmButton.prop('disabled', false);
+                                    return;
+                                }
                                 jQuery("div.sform_wrapper .sform-form-wrapper").replaceWith(response_data);
                                 // 「送信」クリック時
                                 jQuery('#sform_button_submit').on('click', function(){
