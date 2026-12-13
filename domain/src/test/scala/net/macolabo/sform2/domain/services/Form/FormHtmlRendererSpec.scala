@@ -31,9 +31,18 @@ class FormHtmlRendererSpec extends PlaySpec with Matchers {
       val html = FormHtmlRenderer.inputForm(Some("<p>入力</p>"), cols, Map.empty, Map.empty)
       html must include("<p>入力</p>")
       html must include("""<input class="sform-col-form-text" type="text" id="name" name="name" value="">""")
-      html must include("""<textarea name="note" id="note"></textarea>""")
+      html must include("<textarea class=\"sform-col-form-text\" name=\"note\" id=\"note\">\n</textarea>")
       html must include("""id="sform_button_confirm"""")
       divBalanced(html)
+    }
+
+    "値を入力する要素（テキスト・セレクト・テキストエリア）にはレシーバが値を集める sform-col-form-text クラスが付く" in {
+      val html = FormHtmlRenderer.inputForm(None, cols, Map.empty, Map.empty)
+      // チェックボックス・ラジオは別の方法で集め、hidden はレシーバから送らない
+      val fields = "<(input|select|textarea)\\b[^>]*>".r.findAllIn(html).toList
+        .filterNot(_.matches(""".*type="(hidden|checkbox|radio)".*"""))
+      fields.size mustBe 3
+      all(fields) must include("class=\"sform-col-form-text\"")
     }
 
     "hidden と表示テキストは default_value の中身を出力する（Some(...) にならない）" in {
@@ -48,6 +57,11 @@ class FormHtmlRendererSpec extends PlaySpec with Matchers {
       val posted = FormHtmlRenderer.inputForm(None, Seq(combo), Map("color" -> "r"), Map.empty)
       posted must include("""value="r" name="color" selected>赤""")
       posted must not include """value="b" name="color" selected"""
+    }
+
+    "テキストエリアは開始タグ直後に改行を入れ、先頭の改行や行頭の | を含む値もそのまま再表示する" in {
+      val html = FormHtmlRenderer.inputForm(None, cols, Map("note" -> "\n本文\n  |行頭の記号"), Map.empty)
+      html must include("<textarea class=\"sform-col-form-text\" name=\"note\" id=\"note\">\n\n本文\n  |行頭の記号</textarea>")
     }
 
     "入力値とエラーメッセージを再表示する" in {
@@ -67,6 +81,11 @@ class FormHtmlRendererSpec extends PlaySpec with Matchers {
       html must include("""<span id="hobby">読書,映画</span>""")
       html must include("""<input type="hidden" id="sform_cache_id" value="cid">""")
       divBalanced(html)
+    }
+
+    "テキストエリアの改行は <br> にして表示する（改行以外はエスケープする）" in {
+      val html = FormHtmlRenderer.confirmForm(None, cols, Some(Map("note" -> "1行目\r\n<b>2行目</b>\n\n4行目")), None)
+      html must include("""<span id="note">1行目<br>&lt;b&gt;2行目&lt;/b&gt;<br><br>4行目</span>""")
     }
 
     "入力値が無い場合は項目を出力しない" in {
@@ -99,7 +118,7 @@ class FormHtmlRendererSpec extends PlaySpec with Matchers {
       html must not include "<img"
       html must not include "<script"
       html must include("""id="name" name="name" value="&quot;&gt;&lt;img src=x onerror=alert(1)&gt;">""")
-      html must include("""<textarea name="note" id="note">&lt;/textarea&gt;&lt;script&gt;alert(1)&lt;/script&gt;</textarea>""")
+      html must include("<textarea class=\"sform-col-form-text\" name=\"note\" id=\"note\">\n" + """&lt;/textarea&gt;&lt;script&gt;alert(1)&lt;/script&gt;</textarea>""")
     }
 
     "& と ' もエスケープし、通常の文字はそのまま出力する" in {
