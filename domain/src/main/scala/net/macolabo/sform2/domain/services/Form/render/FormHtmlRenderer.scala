@@ -163,7 +163,7 @@ object FormHtmlRenderer {
            |    <div class="sform-col">
            |      <div class="sform-col-name">${formCol.name}</div>
            |        <div class="sform-col-input">
-           |          <textarea name="${formCol.col_id}" id="${formCol.col_id}">${esc(posted_value)}</textarea>
+           |          <textarea class="sform-col-form-text" name="${formCol.col_id}" id="${formCol.col_id}">${esc(posted_value)}</textarea>
            |          <div class="sform-col-input-error">
            |            ${validate_result.getOrElse(formCol.col_id, "")}
            |          </div>
@@ -198,10 +198,12 @@ object FormHtmlRenderer {
            |      <div class="sform-col-form"><span id="${formColData.col_id}">$values</span></div>
            |    </div>""".stripMargin
       case t if t == FormColType_TextArea.col_type =>
+        // 複数行の入力を確認画面でも改行して表示する（エスケープした後に改行だけ <br> にする）
+        val lines = postValue.split("\r\n|\r|\n", -1).map(esc).mkString("<br>")
         s"""
            |    <div class="sform-col">
            |      <div class="sform-col-name">${formColData.name}</div>
-           |      <div class="sform-col-form"><span id="${formColData.col_id}">${esc(postValue)}</span></div>
+           |      <div class="sform-col-form"><span id="${formColData.col_id}">$lines</span></div>
            |    </div>""".stripMargin
       case t if t == FormColType_Hidden.col_type =>
         s"""
