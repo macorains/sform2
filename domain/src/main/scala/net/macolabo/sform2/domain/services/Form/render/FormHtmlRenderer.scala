@@ -53,7 +53,7 @@ object FormHtmlRenderer {
             if (trimmed.startsWith("|")) trimmed.substring(1) else line
         }.mkString("\n")
       }
-      parts.zip(args.map(_.toString) :+ "").map { case (p, a) => p + a }.mkString
+      parts.zip(args.map(String.valueOf(_)) :+ "").map { case (p, a) => p + a }.mkString
     }
   }
 
