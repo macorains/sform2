@@ -52,13 +52,20 @@ function msform_js_footer(){
         var ajaxurl = '<?php echo admin_url( 'admin-ajax.php' ); ?>';
         // Cloudflare Turnstile のサイトキー（未設定なら空文字で、人間確認を行わない）
         var msformTurnstileSiteKey = <?php echo wp_json_encode(MacolaboSformTurnstile::public_site_key()); ?>;
+        var msformTurnstileAction = <?php echo wp_json_encode(MacolaboSformTurnstile::ACTION); ?>;
 
         // AJAXエラー時のメッセージ表示（429: 連続リクエスト制限、403 turnstile_failed: 人間確認の失敗）
         function msformShowError(xhr) {
             var message = 'エラーが発生しました。時間をおいて再度お試しください。';
             var code = xhr && xhr.responseJSON && xhr.responseJSON.data ? xhr.responseJSON.data.code : null;
             if (xhr && xhr.status === 403 && code === 'turnstile_failed') {
-                message = '送信前の確認に失敗しました。お手数ですが、確認が完了してからもう一度「送信」を押してください。';
+                if (!msformTurnstileSiteKey) {
+                    // ページを開いた後に人間確認が有効になった（このページにはウィジェットが無い）
+                    message = '送信前の確認が必要になりました。お手数ですが、ページを再読み込みしてから入力し直してください。';
+                } else {
+                    // 失敗した送信も連続リクエスト制限の回数に数えるので、すぐに押し直させない
+                    message = '送信前の確認に失敗しました。お手数ですが、確認が完了してから、少し時間をおいてもう一度「送信」を押してください。';
+                }
             } else if (xhr && xhr.status === 429) {
                 var retryAfter = xhr.responseJSON && xhr.responseJSON.data ? xhr.responseJSON.data.retry_after : null;
                 var wait = 'しばらく待ってから';
@@ -71,13 +78,14 @@ function msform_js_footer(){
             }
             msformShowMessage(message);
         }
-        function msformShowMessage(message) {
+        // source: 'turnstile' を指定したメッセージは、人間確認が完了した時点で自動的に消える
+        function msformShowMessage(message, source) {
             var box = jQuery('div.sform_wrapper .sform-error-message');
             if (box.length === 0) {
                 box = jQuery('<div class="sform-error-message" role="alert"></div>');
                 jQuery('div.sform_wrapper').prepend(box);
             }
-            box.text(message);
+            box.text(message).attr('data-source', source || '');
         }
         function msformClearError() {
             jQuery('div.sform_wrapper .sform-error-message').remove();
@@ -116,7 +124,7 @@ function msform_js_footer(){
             script.onerror = function() {
                 msformTurnstile.loading = false;
                 msformTurnstile.queue = [];
-                msformShowMessage('送信前の確認を読み込めませんでした。通信環境をご確認のうえ、ページを再読み込みしてください。');
+                msformShowMessage('送信前の確認を読み込めませんでした。通信環境をご確認のうえ、ページを再読み込みしてください。', 'turnstile');
             };
             document.head.appendChild(script);
         }
@@ -131,12 +139,16 @@ function msform_js_footer(){
                 if (!document.body.contains(container[0])) return;
                 msformTurnstile.widgetId = window.turnstile.render(container[0], {
                     sitekey: msformTurnstileSiteKey,
-                    action: 'msform_save',
-                    callback: function(token) { msformTurnstile.token = token; },
+                    action: msformTurnstileAction,
+                    callback: function(token) {
+                        msformTurnstile.token = token;
+                        // 「確認が完了していません」など人間確認についての表示は、完了したら消す（送信エラーの表示は残す）
+                        jQuery('div.sform_wrapper .sform-error-message[data-source="turnstile"]').remove();
+                    },
                     'expired-callback': function() { msformTurnstile.token = ''; },
                     'error-callback': function() {
                         msformTurnstile.token = '';
-                        msformShowMessage('送信前の確認でエラーが発生しました。ページを再読み込みしてお試しください。');
+                        msformShowMessage('送信前の確認でエラーが発生しました。ページを再読み込みしてお試しください。', 'turnstile');
                     }
                 });
             });
@@ -233,7 +245,7 @@ function msform_js_footer(){
                                     if (submitButton.prop('disabled')) return;
                                     msformClearError();
                                     if (msformTurnstileSiteKey && !msformTurnstile.token) {
-                                        msformShowMessage('送信前の確認が完了していません。確認が完了してから「送信」を押してください。');
+                                        msformShowMessage('送信前の確認が完了していません。確認が完了してから「送信」を押してください。', 'turnstile');
                                         return;
                                     }
                                     submitButton.prop('disabled', true);
@@ -413,6 +425,8 @@ function msform_confirm_form(){
  * フォーム保存
  */
 function msform_save_form(){
+    // トークンが無い・形式不正なら、連続リクエスト制限の回数を消費させずに弾く（siteverify は呼ばない）
+    MacolaboSformTurnstile::guard_token_format();
     MacolaboSformRateLimiter::guard('msform_save_form');
     MacolaboSformTurnstile::guard();
     $loader = new MacolaboSformLoader();

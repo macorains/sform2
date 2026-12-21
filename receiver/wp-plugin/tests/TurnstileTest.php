@@ -12,6 +12,8 @@ class TurnstileTest extends WP_Ajax_UnitTestCase {
     const SITE_KEY = '1x00000000000000000000AA';
     const SECRET_KEY = '1x0000000000000000000000000000000AA';
     const TOKEN = 'XXXX.DUMMY.TOKEN.XXXX';
+    /** テスト用ではないシークレットキー（action を照合する） */
+    const REAL_SECRET_KEY = '0x4AAAAAAAreal-secret_key';
 
     /** 横取りした siteverify へのリクエスト  [['url' => ..., 'body' => [...]], ...] */
     private $verify_requests = [];
@@ -260,6 +262,51 @@ class TurnstileTest extends WP_Ajax_UnitTestCase {
         $this->assertCount(1, $this->verify_requests, '連続リクエストで siteverify を呼ばせないこと');
     }
 
+    public function test_missing_token_does_not_consume_rate_limit() {
+        $this->enable_turnstile();
+        $this->use_rate_limit_rules(['msform_save_form' => ['ip_ua' => [31536000, 1]]]);
+
+        $this->assert_rejected($this->save());
+        $this->assert_rejected($this->save(['turnstile_token' => '']));
+
+        $this->assert_saved($this->save(['turnstile_token' => self::TOKEN]));
+    }
+
+    // ---- action の照合 ----
+
+    public function test_save_with_matching_action() {
+        $this->enable_turnstile(self::SITE_KEY, self::REAL_SECRET_KEY);
+        $this->respond_verify(200, ['success' => true, 'error-codes' => [], 'action' => MacolaboSformTurnstile::ACTION]);
+
+        $this->assert_saved($this->save(['turnstile_token' => self::TOKEN]));
+    }
+
+    /**
+     * @dataProvider mismatched_action_provider
+     */
+    public function test_save_rejected_when_action_does_not_match(array $extra) {
+        $this->enable_turnstile(self::SITE_KEY, self::REAL_SECRET_KEY);
+        $this->respond_verify(200, array_merge(['success' => true, 'error-codes' => []], $extra));
+
+        $this->assert_rejected($this->save(['turnstile_token' => self::TOKEN]));
+    }
+
+    public static function mismatched_action_provider() {
+        return [
+            '別の action'   => [['action' => 'login']],
+            '空文字'        => [['action' => '']],
+            'action が無い' => [[]],
+        ];
+    }
+
+    public function test_test_secret_key_skips_action_check() {
+        // Cloudflare のテスト用シークレットキーの応答には action が含まれない
+        $this->enable_turnstile();
+        $this->respond_verify(200, ['success' => true, 'error-codes' => [], 'hostname' => 'example.com']);
+
+        $this->assert_saved($this->save(['turnstile_token' => self::TOKEN]));
+    }
+
     /**
      * @dataProvider unguarded_action_provider
      */
@@ -296,6 +343,7 @@ class TurnstileTest extends WP_Ajax_UnitTestCase {
         $this->assertStringContainsString('var msformTurnstileSiteKey = "' . self::SITE_KEY . '";', $output);
         $this->assertStringNotContainsString(self::SECRET_KEY, $output, 'シークレットキーをブラウザに渡さないこと');
         $this->assertStringContainsString("'turnstile_token' : msformTurnstile.token", $output);
+        $this->assertStringContainsString('var msformTurnstileAction = "' . MacolaboSformTurnstile::ACTION . '";', $output);
     }
 
     public function test_footer_outputs_empty_site_key_when_disabled() {

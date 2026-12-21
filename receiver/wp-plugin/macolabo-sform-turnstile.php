@@ -17,6 +17,19 @@ class MacolaboSformTurnstile {
     /** siteverify のエラーコードのうち、利用者ではなくシークレットキーの設定の問題を示すもの */
     const CONFIG_ERROR_CODES = ['invalid-input-secret', 'missing-input-secret'];
 
+    /** ウィジェットに指定する action（macolabo-sform.php の JS と同じ値）。siteverify の結果と照合する */
+    const ACTION = 'msform_save';
+
+    /**
+     * Cloudflare のテスト用シークレットキー。siteverify の応答に action が含まれないので、これらのときだけ action の照合を省く
+     * https://developers.cloudflare.com/turnstile/troubleshooting/testing/
+     */
+    const TEST_SECRET_KEYS = [
+        '1x0000000000000000000000000000000AA',
+        '2x0000000000000000000000000000000AA',
+        '3x0000000000000000000000000000000AA',
+    ];
+
     /**
      * サイトキーとシークレットキーが両方設定されているか
      */
@@ -32,23 +45,42 @@ class MacolaboSformTurnstile {
     }
 
     /**
-     * 有効なら $_POST['turnstile_token'] を検証し、失敗なら 403 を返して処理を終了する。成功・無効時は戻る。
+     * 有効なら $_POST['turnstile_token'] の形式だけを確認し、不正なら 403 を返して処理を終了する（siteverify は呼ばない）。
+     * 連続リクエスト制限より前に呼び、トークンの無い送信で利用者の制限回数を消費させないためのもの。
+     */
+    public static function guard_token_format() {
+        if (self::is_enabled() && !self::is_valid_token_format(self::posted_token())) {
+            self::reject();
+        }
+    }
+
+    /**
+     * 有効なら $_POST['turnstile_token'] を siteverify で検証し、失敗なら 403 を返して処理を終了する。成功・無効時は戻る。
+     * siteverify を連打させないよう、連続リクエスト制限の後に呼ぶ。
      */
     public static function guard() {
-        if (!self::is_enabled()) {
-            return;
+        if (self::is_enabled() && !self::verify(self::posted_token())) {
+            self::reject();
         }
-        $token = isset($_POST['turnstile_token']) && is_string($_POST['turnstile_token']) ? wp_unslash($_POST['turnstile_token']) : '';
-        if (!self::verify($token)) {
-            wp_send_json_error(['code' => 'turnstile_failed'], 403);
-        }
+    }
+
+    private static function posted_token() {
+        return isset($_POST['turnstile_token']) && is_string($_POST['turnstile_token']) ? wp_unslash($_POST['turnstile_token']) : '';
+    }
+
+    private static function is_valid_token_format($token) {
+        return is_string($token) && $token !== '' && strlen($token) <= self::MAX_TOKEN_LENGTH;
+    }
+
+    private static function reject() {
+        wp_send_json_error(['code' => 'turnstile_failed'], 403);
     }
 
     /**
      * トークンを siteverify API で検証する。通信エラーなど判定できない場合も false（送信させない）
      */
     public static function verify($token) {
-        if (!is_string($token) || $token === '' || strlen($token) > self::MAX_TOKEN_LENGTH) {
+        if (!self::is_valid_token_format($token)) {
             return false;
         }
         $body = [
@@ -87,6 +119,11 @@ class MacolaboSformTurnstile {
         }
         if ($status !== 200) {
             _log("msform turnstile: unexpected siteverify response (status={$status})");
+            return false;
+        }
+        // 同じサイトキーの別のウィジェット（別の用途）で発行されたトークンを通さない
+        if (!in_array(self::secret_key(), self::TEST_SECRET_KEYS, true) && ($result['action'] ?? null) !== self::ACTION) {
+            _log('msform turnstile: action mismatch: ' . (is_scalar($result['action'] ?? null) ? $result['action'] : '(none)'));
             return false;
         }
         return true;
