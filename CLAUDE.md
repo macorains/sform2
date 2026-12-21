@@ -155,6 +155,13 @@ vendor/bin/phpunit --group known-bug    # 既知の不具合を記録したテ�
   セルといったフォームのクライアント側フローを、`formApi` への AJAX 通信で処理する。
 - このリポジトリ内に vendored されている `wordpress/` をホスト WP 環境として、そこに対してプラグ
   インの動作確認を行う。ただし WP コア自体はプロジェクトのコードではない。
+- 送信前の人間確認は Cloudflare Turnstile（`macolabo-sform-turnstile.php`）。プラグイン設定にサイトキーと
+  シークレットキーが両方あるときだけ有効で、確認画面にウィジェットを出し、`msform_save_form` で siteverify を
+  検証してから `/save` を呼ぶ（失敗は 403 `turnstile_failed`、通信エラーも拒否）。formApi はプラグインの APIトークン
+  無しに呼べないので検証はプラグインだけで行い、formApi/DB 側には設定を持たない。キーは英数字・`_`・`-` 以外を
+  含むと設定画面で保存しない。シークレットキーの不備は siteverify が HTTP 400 + `invalid-input-secret` で返すので、
+  ステータスより先に error-codes を見て、WP_DEBUG に関係なく error_log に残す。ローカル確認は Cloudflare の
+  テスト用キー（サイトキー `1x00000000000000000000AA` / シークレット `1x0000000000000000000000000000000AA`）で行える。
 
 ### グループ（テナント）
 
