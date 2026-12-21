@@ -32,6 +32,10 @@ class MacolaboSformSettingPage {
         add_settings_field('api_url', 'URL', array($this, 'api_url_callback'), 'msform_setting', 'msform_setting_section_id');
         add_settings_field('group', 'グループ', array($this, 'group_callback'), 'msform_setting', 'msform_setting_section_id');
         add_settings_field('password', 'APIトークン', array($this, 'password_callback'), 'msform_setting', 'msform_setting_section_id');
+
+        add_settings_section('msform_setting_turnstile_section_id', 'Cloudflare Turnstile（送信前の人間確認）', array($this, 'turnstile_section_callback'), 'msform_setting');
+        add_settings_field('turnstile_site_key', 'サイトキー', array($this, 'turnstile_site_key_callback'), 'msform_setting', 'msform_setting_turnstile_section_id');
+        add_settings_field('turnstile_secret_key', 'シークレットキー', array($this, 'turnstile_secret_key_callback'), 'msform_setting', 'msform_setting_turnstile_section_id');
     }
 
     /**
@@ -92,6 +96,39 @@ class MacolaboSformSettingPage {
         $password = isset($this->options['password']) ? $this->options['password'] : '';
         ?>
         <input type="password" id="password" name="msform_setting[password]" value="<?php esc_attr_e($password)?>" />
+        <?php
+    }
+
+    /**
+     * Turnstile 設定欄の説明
+     */
+    public function turnstile_section_callback()
+    {
+        ?>
+        <p>Cloudflare のダッシュボードで Turnstile のウィジェットを作成し（このサイトのドメインを登録）、発行されたキーを入力してください。
+        両方入力すると、確認画面で人間確認を行い、通過した場合のみ送信を受け付けます。空欄の場合は使用しません。</p>
+        <?php
+    }
+
+    /**
+     * 入力項目「サイトキー」のHTML出力
+     */
+    public function turnstile_site_key_callback()
+    {
+        $site_key = isset($this->options['turnstile_site_key']) ? $this->options['turnstile_site_key'] : '';
+        ?>
+        <input type="text" id="turnstile_site_key" name="msform_setting[turnstile_site_key]" value="<?php esc_attr_e($site_key)?>" />
+        <?php
+    }
+
+    /**
+     * 入力項目「シークレットキー」のHTML出力
+     */
+    public function turnstile_secret_key_callback()
+    {
+        $secret_key = isset($this->options['turnstile_secret_key']) ? $this->options['turnstile_secret_key'] : '';
+        ?>
+        <input type="password" id="turnstile_secret_key" name="msform_setting[turnstile_secret_key]" value="<?php esc_attr_e($secret_key)?>" />
         <?php
     }
 
@@ -164,6 +201,21 @@ class MacolaboSformSettingPage {
         } else {
             add_settings_error('msform_setting', 'password', 'パスワードを入力してください');
             $new_input['password']= isset($this->options['password']) ? $this->options['password'] : '';
+        }
+
+        // Turnstile は任意。両方入っているときだけ有効になるので、片方だけの場合は保存したうえで知らせる。
+        // キーは英数字・"_"・"-" だけなので、それ以外（コピー時に混ざった空白など）を含む値は保存せず、元の値のままにする
+        $turnstile_labels = ['turnstile_site_key' => 'サイトキー', 'turnstile_secret_key' => 'シークレットキー'];
+        foreach ($turnstile_labels as $key => $label) {
+            $value = isset($input[$key]) && is_string($input[$key]) ? trim($input[$key]) : '';
+            if ($value !== '' && !preg_match('/\A[A-Za-z0-9_-]+\z/', $value)) {
+                add_settings_error('msform_setting', $key, "Turnstile の{$label}に使えない文字（空白・記号など）が含まれているため、保存しませんでした。Cloudflare のダッシュボードからコピーし直してください");
+                $value = isset($this->options[$key]) && is_string($this->options[$key]) ? $this->options[$key] : '';
+            }
+            $new_input[$key] = $value;
+        }
+        if (($new_input['turnstile_site_key'] === '') !== ($new_input['turnstile_secret_key'] === '')) {
+            add_settings_error('msform_setting', 'turnstile', 'Turnstile を使う場合はサイトキーとシークレットキーを両方入力してください（片方だけでは使用されません）');
         }
 
         return $new_input;

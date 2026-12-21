@@ -30,6 +30,7 @@ License: GPL2
 require(dirname(__FILE__) . "/macolabo-sform-setting.php");
 require(dirname(__FILE__) . "/macolabo-sform-loader.php");
 require(dirname(__FILE__) . "/macolabo-sform-ratelimit.php");
+require(dirname(__FILE__) . "/macolabo-sform-turnstile.php");
 
 MacolaboSformRateLimiter::init();
 register_activation_hook(__FILE__, array('MacolaboSformRateLimiter', 'maybe_install'));
@@ -49,11 +50,23 @@ function msform_js_footer(){
     //<![CDATA[
         var that = this;
         var ajaxurl = '<?php echo admin_url( 'admin-ajax.php' ); ?>';
+        // Cloudflare Turnstile のサイトキー（未設定なら空文字で、人間確認を行わない）
+        var msformTurnstileSiteKey = <?php echo wp_json_encode(MacolaboSformTurnstile::public_site_key()); ?>;
+        var msformTurnstileAction = <?php echo wp_json_encode(MacolaboSformTurnstile::ACTION); ?>;
 
-        // AJAXエラー時のメッセージ表示（429: 連続リクエスト制限）
+        // AJAXエラー時のメッセージ表示（429: 連続リクエスト制限、403 turnstile_failed: 人間確認の失敗）
         function msformShowError(xhr) {
             var message = 'エラーが発生しました。時間をおいて再度お試しください。';
-            if (xhr && xhr.status === 429) {
+            var code = xhr && xhr.responseJSON && xhr.responseJSON.data ? xhr.responseJSON.data.code : null;
+            if (xhr && xhr.status === 403 && code === 'turnstile_failed') {
+                if (!msformTurnstileSiteKey) {
+                    // ページを開いた後に人間確認が有効になった（このページにはウィジェットが無い）
+                    message = '送信前の確認が必要になりました。お手数ですが、ページを再読み込みしてから入力し直してください。';
+                } else {
+                    // 失敗した送信も連続リクエスト制限の回数に数えるので、すぐに押し直させない
+                    message = '送信前の確認に失敗しました。お手数ですが、確認が完了してから、少し時間をおいてもう一度「送信」を押してください。';
+                }
+            } else if (xhr && xhr.status === 429) {
                 var retryAfter = xhr.responseJSON && xhr.responseJSON.data ? xhr.responseJSON.data.retry_after : null;
                 var wait = 'しばらく待ってから';
                 if (retryAfter >= 60) {
@@ -65,13 +78,14 @@ function msform_js_footer(){
             }
             msformShowMessage(message);
         }
-        function msformShowMessage(message) {
+        // source: 'turnstile' を指定したメッセージは、人間確認が完了した時点で自動的に消える
+        function msformShowMessage(message, source) {
             var box = jQuery('div.sform_wrapper .sform-error-message');
             if (box.length === 0) {
                 box = jQuery('<div class="sform-error-message" role="alert"></div>');
                 jQuery('div.sform_wrapper').prepend(box);
             }
-            box.text(message);
+            box.text(message).attr('data-source', source || '');
         }
         function msformClearError() {
             jQuery('div.sform_wrapper .sform-error-message').remove();
@@ -89,6 +103,69 @@ function msform_js_footer(){
                 console.error(e);
                 return null;
             }
+        }
+
+        // ---- Cloudflare Turnstile（確認画面で表示し、「送信」時にトークンを送る） ----
+        var msformTurnstile = { widgetId: null, token: '', loading: false, queue: [] };
+        // Turnstile の api.js を読み込み、読み込み後に callback を呼ぶ
+        function msformTurnstileReady(callback) {
+            if (window.turnstile) return callback();
+            msformTurnstile.queue.push(callback);
+            if (msformTurnstile.loading) return;
+            msformTurnstile.loading = true;
+            window.msformTurnstileOnload = function() {
+                var queue = msformTurnstile.queue;
+                msformTurnstile.queue = [];
+                queue.forEach(function(f){ f(); });
+            };
+            var script = document.createElement('script');
+            script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=msformTurnstileOnload';
+            script.async = true;
+            script.onerror = function() {
+                msformTurnstile.loading = false;
+                msformTurnstile.queue = [];
+                msformShowMessage('送信前の確認を読み込めませんでした。通信環境をご確認のうえ、ページを再読み込みしてください。', 'turnstile');
+            };
+            document.head.appendChild(script);
+        }
+        // 確認画面のボタンの上にウィジェットを表示する
+        function msformRenderTurnstile() {
+            if (!msformTurnstileSiteKey) return;
+            msformRemoveTurnstile();
+            var container = jQuery('<div class="sform-turnstile"></div>');
+            jQuery('div.sform_wrapper .sform_button_div').first().before(container);
+            msformTurnstileReady(function() {
+                // 読み込み中に「戻る」などで確認画面が消えていたら表示しない
+                if (!document.body.contains(container[0])) return;
+                msformTurnstile.widgetId = window.turnstile.render(container[0], {
+                    sitekey: msformTurnstileSiteKey,
+                    action: msformTurnstileAction,
+                    callback: function(token) {
+                        msformTurnstile.token = token;
+                        // 「確認が完了していません」など人間確認についての表示は、完了したら消す（送信エラーの表示は残す）
+                        jQuery('div.sform_wrapper .sform-error-message[data-source="turnstile"]').remove();
+                    },
+                    'expired-callback': function() { msformTurnstile.token = ''; },
+                    'error-callback': function() {
+                        msformTurnstile.token = '';
+                        msformShowMessage('送信前の確認でエラーが発生しました。ページを再読み込みしてお試しください。', 'turnstile');
+                    }
+                });
+            });
+        }
+        // トークンは1回しか使えないので、送信に失敗したら新しいトークンを取り直す
+        function msformResetTurnstile() {
+            msformTurnstile.token = '';
+            if (msformTurnstile.widgetId !== null && window.turnstile) window.turnstile.reset(msformTurnstile.widgetId);
+        }
+        function msformRemoveTurnstile() {
+            msformTurnstile.token = '';
+            if (msformTurnstile.widgetId !== null && window.turnstile) window.turnstile.remove(msformTurnstile.widgetId);
+            msformTurnstile.widgetId = null;
+        }
+        // フォームのあるページでは先に読み込んでおく（確認画面ですぐ表示できるように）
+        if (msformTurnstileSiteKey && jQuery('#sform_form_id').length > 0) {
+            msformTurnstileReady(function(){});
         }
 
         // 入力フォームの「次へ」ボタンクリック時
@@ -161,12 +238,17 @@ function msform_js_footer(){
                                     return;
                                 }
                                 jQuery("div.sform_wrapper .sform-form-wrapper").replaceWith(response_data);
+                                msformRenderTurnstile();
                                 // 「送信」クリック時
                                 jQuery('#sform_button_submit').on('click', function(){
                                     var submitButton = jQuery(this);
                                     if (submitButton.prop('disabled')) return;
-                                    submitButton.prop('disabled', true);
                                     msformClearError();
+                                    if (msformTurnstileSiteKey && !msformTurnstile.token) {
+                                        msformShowMessage('送信前の確認が完了していません。確認が完了してから「送信」を押してください。', 'turnstile');
+                                        return;
+                                    }
+                                    submitButton.prop('disabled', true);
                                     jQuery.ajax({
                                         type: 'POST',
                                         url: ajaxurl,
@@ -175,13 +257,18 @@ function msform_js_footer(){
                                             'contentType' : 'application/json',
                                             'data' : tmpData,
                                             'form_id' : jQuery("#sform_form_id").val(),
-                                            'cache_id' : jQuery("#sform_cache_id").val()
+                                            'cache_id' : jQuery("#sform_cache_id").val(),
+                                            'turnstile_token' : msformTurnstile.token
                                         },
                                         success: function(response) {
                                             console.log('*** save result ***')
                                             console.log(response)
                                             var response_data = msformParse(response, 'html');
-                                            if (response_data === null) return msformFail(submitButton);
+                                            if (response_data === null) {
+                                                msformResetTurnstile();
+                                                return msformFail(submitButton);
+                                            }
+                                            msformRemoveTurnstile();
                                             jQuery("div.sform_wrapper .sform-form-wrapper").replaceWith(response_data);
                                                 // 「完了」ボタンクリック時
                                                 jQuery('#sform_button_finish').on('click', function(){
@@ -190,6 +277,7 @@ function msform_js_footer(){
 
                                         },
                                         error: function(xhr) {
+                                            msformResetTurnstile();
                                             msformFail(submitButton, xhr);
                                         }
                                     })
@@ -213,6 +301,7 @@ function msform_js_footer(){
                                         },
                                         success: function(response) {
                                             console.log(response)
+                                            msformRemoveTurnstile();
                                             jQuery("div.sform_wrapper .sform-form-wrapper").replaceWith(response);
                                             // 入力フォームの「次へ」ボタンクリック時
                                             jQuery('#sform_button_confirm').on('click', function(){
@@ -336,7 +425,10 @@ function msform_confirm_form(){
  * フォーム保存
  */
 function msform_save_form(){
+    // トークンが無い・形式不正なら、連続リクエスト制限の回数を消費させずに弾く（siteverify は呼ばない）
+    MacolaboSformTurnstile::guard_token_format();
     MacolaboSformRateLimiter::guard('msform_save_form');
+    MacolaboSformTurnstile::guard();
     $loader = new MacolaboSformLoader();
     $response = $loader->form_save(msform_post_string('form_id'), msform_post_cache_id());
     wp_die($response);
