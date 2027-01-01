@@ -247,17 +247,17 @@ class FormExecuteServiceSpec
         when(mockFormDAO.findByHashedId(*, *)(*)).thenReturn(None)
         when(mockFormDAO.findByHashedId(eqTo("Admin"), eqTo("hoge"))(*)).thenReturn(Option(testForm))
         when(mockCache.get[FormPostRequest](eqTo(cacheId))(*)).thenReturn(cached)
-        when(mockPostdataDAO.save(*, *)(*)).thenReturn(1L)
+        when(mockPostdataDAO.save(*, *, *)(*)).thenReturn(1L)
         val formService = new FormExecuteService(mockCache, mockFormDAO, mock[FormColDAO], mock[FormColSelectDAO], mock[FormColValidationDAO], mockPostdataDAO, TestProbe().ref)
         (formService, mockCache, mockPostdataDAO)
       }
 
-      "同じフォームでバリデートしたデータを保存し、キャッシュを消す" in {
+      "同じフォームでバリデートしたデータをフォームのグループで保存し、キャッシュを消す" in {
         val (formService, mockCache, mockPostdataDAO) =
           setUp(Some(FormPostRequest("hoge", Some(Json.obj("fuga" -> "1")), None)))
 
         formService.complete(completeRequest("hoge"), "", "Admin").nonEmpty mustBe true
-        verify(mockPostdataDAO).save(eqTo("hoge"), eqTo("""{"fuga":"1"}"""))(*)
+        verify(mockPostdataDAO).save(eqTo("hoge"), eqTo("Admin"), eqTo("""{"fuga":"1"}"""))(*)
         verify(mockCache).remove(cacheId)
       }
 
@@ -266,7 +266,7 @@ class FormExecuteServiceSpec
           setUp(Some(FormPostRequest("other-form", Some(Json.obj("fuga" -> "1")), None)))
 
         formService.complete(completeRequest("hoge"), "", "Admin") mustBe None
-        verify(mockPostdataDAO, never).save(*, *)(*)
+        verify(mockPostdataDAO, never).save(*, *, *)(*)
         verify(mockCache, never).remove(*)
       }
 
@@ -275,7 +275,7 @@ class FormExecuteServiceSpec
           setUp(Some(FormPostRequest("hoge", Some(Json.obj("fuga" -> "1")), None)))
 
         formService.complete(completeRequest("hoge"), "", "OtherGroup") mustBe None
-        verify(mockPostdataDAO, never).save(*, *)(*)
+        verify(mockPostdataDAO, never).save(*, *, *)(*)
         verify(mockCache, never).remove(*)
       }
 
@@ -283,7 +283,7 @@ class FormExecuteServiceSpec
         val (formService, _, mockPostdataDAO) = setUp(None)
 
         formService.complete(completeRequest("hoge"), "", "Admin") mustBe None
-        verify(mockPostdataDAO, never).save(*, *)(*)
+        verify(mockPostdataDAO, never).save(*, *, *)(*)
       }
     }
   }

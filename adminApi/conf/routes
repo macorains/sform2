@@ -11,7 +11,7 @@ GET         /signOut                         @net.macolabo.sform2.controllers.Ap
 GET         /assets/*file                    @controllers.Assets.at(path="/public", file)
 ->          /webjars                         webjars.Routes
 
-GET /formpost/:hashed_form_id @net.macolabo.sform2.controllers.FormPostDataController.getPostData(hashed_form_id: String)
+GET /formpost/:hashed_form_id @net.macolabo.sform2.controllers.FormPostDataController.getList(hashed_form_id: String, page: Int ?= 1, per_page: Int ?= 50, include_deleted: Boolean ?= false)
 
 # form
 GET /form/list @net.macolabo.sform2.controllers.FormController.getList()
