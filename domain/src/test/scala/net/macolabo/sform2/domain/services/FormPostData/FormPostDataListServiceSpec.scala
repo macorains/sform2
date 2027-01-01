@@ -1,8 +1,8 @@
 package net.macolabo.sform2.domain.services.FormPostData
 
-import net.macolabo.sform2.domain.models.daos.{FormColDAO, FormDAO, PostdataDAO}
+import net.macolabo.sform2.domain.models.daos.{FormColDAO, FormColSelectDAO, FormDAO, PostdataDAO}
 import net.macolabo.sform2.domain.models.entity.Postdata
-import net.macolabo.sform2.domain.models.entity.form.{Form, FormCol}
+import net.macolabo.sform2.domain.models.entity.form.{Form, FormCol, FormColSelect}
 import net.macolabo.sform2.domain.models.helper.SformTestHelper
 import net.macolabo.sform2.domain.services.FormPostData.list.{FormPostDataCol, FormPostDataListRequest, FormPostDataListResponse, FormPostDataListService, FormPostDataRow}
 import org.mockito.ArgumentMatchersSugar._
@@ -17,16 +17,21 @@ class FormPostDataListServiceSpec extends AnyWordSpec with Matchers with Mockito
 
   private val created = ZonedDateTime.of(2026, 12, 1, 9, 30, 0, 0, ZoneId.systemDefault())
 
-  private def setUp(cols: List[FormCol], postdata: List[Postdata], total: Int = -1) = {
+  private def setUp(cols: List[FormCol], postdata: List[Postdata], total: Int = -1, selects: Map[Int, List[(String, String)]] = Map.empty) = {
     val formDAO = mock[FormDAO]
     val formColDAO = mock[FormColDAO]
+    val formColSelectDAO = mock[FormColSelectDAO]
     val postdataDAO = mock[PostdataDAO]
     when(formDAO.findByHashedId(*, *)(*)).thenReturn(None)
     when(formDAO.findByHashedId(eqTo("hoge"), eqTo("form1"))(*)).thenReturn(Some(testForm))
     when(formColDAO.getList(eqTo(BigInt(1)))(*)).thenReturn(cols)
+    when(formColSelectDAO.getList(*, *)(*)).thenReturn(List.empty)
+    selects.foreach { case (colId, opts) =>
+      when(formColSelectDAO.getList(eqTo(BigInt(1)), eqTo(BigInt(colId)))(*)).thenReturn(opts.map { case (v, n) => select(colId, v, n) })
+    }
     when(postdataDAO.listByForm(*, *, *, *)(*)).thenReturn(postdata)
     when(postdataDAO.countByForm(*, *)(*)).thenReturn(if (total < 0) postdata.size else total)
-    (new FormPostDataListService(formDAO, formColDAO, postdataDAO), postdataDAO)
+    (new FormPostDataListService(formDAO, formColDAO, formColSelectDAO, postdataDAO), postdataDAO)
   }
 
   private def request(page: Int = 1, perPage: Int = 50, includeDeleted: Boolean = false) =
@@ -105,6 +110,24 @@ class FormPostDataListServiceSpec extends AnyWordSpec with Matchers with Mockito
       res.rows.head.values mustBe Map("a" -> "12", "b" -> "x,y,3", "d" -> "true")
     }
 
+    "コンボ・チェックボックス・ラジオの値は選択肢名にする（複数はカンマ区切り、削除された選択肢の値はそのまま）" in {
+      val (service, _) = setUp(
+        List(col(1, "combo", "コンボ", 1, colType = 2), col(2, "check", "チェック", 2, colType = 3),
+          col(3, "radio", "ラジオ", 3, colType = 4), col(4, "text", "テキスト", 4)),
+        List(postdata(10, Json.obj("combo" -> "a", "check" -> "1,3,9", "radio" -> "", "text" -> "1"))),
+        selects = Map(
+          1 -> List("a" -> "選択A"),
+          2 -> List("1" -> "いち", "3" -> "さん"),
+          3 -> List("x" -> "エックス"),
+          4 -> List("1" -> "使われない")
+        )
+      )
+
+      val res = service.list("hoge", request()).get
+
+      res.rows.head.values mustBe Map("combo" -> "選択A", "check" -> "いち,さん,9", "radio" -> "", "text" -> "1")
+    }
+
     "表示テキスト（非入力項目）は列に出さない" in {
       val (service, _) = setUp(
         List(col(1, "name", "氏名", 1), col(2, "note", "注意書き", 3, colType = 7)),
@@ -141,6 +164,16 @@ class FormPostDataListServiceSpec extends AnyWordSpec with Matchers with Mockito
       verify(postdataDAO).listByForm(eqTo("hoge"), eqTo("form1"), eqTo(FormPostDataListService.MaxPerPage), eqTo(0))(*)
       res2.per_page mustBe FormPostDataListService.MaxPerPage
     }
+
+    "page が大きすぎても offset が Int を超えない" in {
+      val (service, postdataDAO) = setUp(List.empty, List.empty)
+
+      val res = service.list("hoge", request(page = Int.MaxValue, perPage = 50)).get
+
+      val maxPage = Int.MaxValue / 50
+      verify(postdataDAO).listByForm(eqTo("hoge"), eqTo("form1"), eqTo(50), eqTo((maxPage - 1) * 50))(*)
+      res.page mustBe maxPage
+    }
   }
 
   "FormPostDataListResponse の JSON" must {
@@ -161,6 +194,9 @@ class FormPostDataListServiceSpec extends AnyWordSpec with Matchers with Mockito
 
   private def col(id: Int, colId: String, name: String, index: Int, colType: Int = 1) =
     FormCol(BigInt(id), BigInt(1), name, colId, index, colType, None, "hoge", "u", "u", created, created)
+
+  private def select(colId: Int, value: String, name: String) =
+    FormColSelect(BigInt(colId * 100), BigInt(colId), BigInt(1), 0, name, value, is_default = false, None, None, "hoge", "u", "u", created, created)
 
   private def testForm = Form(
     BigInt(1), "form1", 1, "フォーム1", "title1", 1, "http://example.com", "http://example.com",

@@ -1,6 +1,6 @@
 package net.macolabo.sform2.domain.models.entity
 
-import play.api.libs.json.{JsValue, Json}
+import play.api.libs.json.{JsNull, JsValue, Json}
 import scalikejdbc._
 
 import java.time.ZonedDateTime
@@ -22,7 +22,8 @@ object Postdata extends SQLSyntaxSupport[Postdata] {
     Postdata(
       rs.int("postdata_id"),
       rs.string("form_hashed_id"),
-      Json.parse(rs.string("postdata")),
+      // postdata カラムは NULL 可なので、NULL は JsNull にする（Json.parse(null) は例外になる）
+      rs.stringOpt("postdata").map(Json.parse).getOrElse(JsNull),
       rs.string("user_group"),
       rs.string("created_user"),
       rs.dateTime("created"),

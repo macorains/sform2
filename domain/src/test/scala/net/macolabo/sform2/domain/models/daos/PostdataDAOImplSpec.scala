@@ -6,7 +6,7 @@ import net.macolabo.sform2.domain.models.entity.form.Form
 import net.macolabo.sform2.domain.models.entity.transfer.TransferDetailLog
 import org.scalatest.flatspec.FixtureAnyFlatSpec
 import org.scalatestplus.play.guice.GuiceOneServerPerSuite
-import play.api.libs.json.Json
+import play.api.libs.json.{JsNull, Json}
 import scalikejdbc.scalatest.AutoRollback
 import scalikejdbc._
 
@@ -64,6 +64,21 @@ class PostdataDAOImplSpec extends FixtureAnyFlatSpec  with GuiceOneServerPerSuit
   it should "送信データの無いフォームは空" in { implicit session =>
     assert(dao.listByForm("hoge", "emptyform", 10, 0).isEmpty)
     assert(dao.countByForm("hoge", "emptyform") == 0)
+  }
+
+  it should "postdata が NULL の行も例外にせず JsNull として返す" in { implicit session =>
+    withSQL {
+      val c = Postdata.column
+      insertInto(Postdata).namedValues(
+        c.form_hashed_id -> "emptyform",
+        c.postdata -> None,
+        c.user_group -> "hoge",
+        c.created -> ZonedDateTime.now(),
+        c.modified -> ZonedDateTime.now()
+      )
+    }.update().apply()
+
+    assert(dao.listByForm("hoge", "emptyform", 10, 0).map(_.postdata) == List(JsNull))
   }
 
   behavior of "countByForm"

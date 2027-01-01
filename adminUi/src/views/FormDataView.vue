@@ -38,11 +38,18 @@ const fields = computed(() => [
 ])
 const items = computed(() => rows.value.map(row => {
   const item = { created: row.created ?? '' }
-  cols.value.forEach((col, i) => { item['c' + i] = row.values[col.col_id] ?? '' })
+  // col_id が "constructor" 等でも Object.prototype のメンバーを拾わないよう、自身のキーだけを見る
+  cols.value.forEach((col, i) => {
+    item['c' + i] = Object.prototype.hasOwnProperty.call(row.values, col.col_id) ? row.values[col.col_id] : ''
+  })
   return item
 }))
 
+// ページを素早く切り替えたときに、先に出したリクエストの応答で上書きしないよう最新のものだけ反映する
+let latestRequest = 0
+
 function load() {
+  const requestNo = ++latestRequest
   errorMessage.value = ''
   const query = new URLSearchParams({
     page: String(page.value),
@@ -52,6 +59,7 @@ function load() {
   requestGet(
     `/formpost/${encodeURIComponent(formId.value)}?${query}`,
     response => {
+      if (requestNo !== latestRequest) return
       formName.value = response.data.form_name
       cols.value = response.data.cols
       rows.value = response.data.rows
@@ -59,6 +67,7 @@ function load() {
       loaded.value = true
     },
     error => {
+      if (requestNo !== latestRequest) return
       formName.value = ''
       cols.value = []
       rows.value = []
@@ -83,7 +92,10 @@ const showDeleted = computed({
   set: (v) => changeQuery({ include_deleted: v ? 'true' : undefined, page: undefined })
 })
 
-watch(() => [formId.value, page.value, includeDeleted.value], load, { immediate: true })
+// 別の画面へ遷移するときも、アンマウントより先に route の変更でこの watch が走るので、この画面のときだけ読み込む
+watch([formId, page, includeDeleted], () => {
+  if (route.name === 'form_data') load()
+}, { immediate: true })
 </script>
 
 <template>
