@@ -141,8 +141,10 @@ vendor/bin/phpunit --group known-bug    # 既知の不具合を記録したテ�
 
 ### adminUi
 
-- `@vue/compat` の MODE 2（Vue 2 互換モード）で動作する Vue 3 アプリ。コンポーネント追加時は
-  Vue 2/3 の API の差異に注意すること。UI キットは Bootstrap 5 + `bootstrap-vue-3`。
+- `vue` を `@vue/compat` に alias した Vue 3 アプリ。ランタイムは `src/main.js` の `configureCompat` で
+  MODE 3（Vue 3 の挙動）だが、テンプレートのコンパイラは `vite.config.js` の `compatConfig` で MODE 2
+  （Vue 2 互換）のまま。コンポーネント追加時は Vue 2/3 の API の差異に注意すること。UI キットは
+  Bootstrap 5 + `bootstrap-vue-3`。
 - ルーティングは `src/router/index.js` にフラットな `vue-router` テーブルとして定義され、状態管理
   は Pinia（`src/stores`）を使用する。
 - `adminApi` とは `axios` 経由の HTTP 通信で連携する。
