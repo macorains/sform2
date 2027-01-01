@@ -5,6 +5,7 @@ import SystemView from '../views/SystemView.vue'
 import SystemGroupUserView from '../views/SystemGroupUserView.vue'
 import FormView from '../views/FormView.vue'
 import FormDetailView from '../views/FormDetailView.vue'
+import FormDataView from '../views/FormDataView.vue'
 import LoginView from '../views/LoginView.vue'
 import LoginFailedView from '../views/LoginFailedView.vue'
 import LogoutView from '../views/LogoutView.vue'
@@ -50,6 +51,11 @@ const router = createRouter({
       path: '/form_detail/:form_id',
       name: 'form_detail',
       component: FormDetailView
+    },
+    {
+      path: '/form_data/:form_id',
+      name: 'form_data',
+      component: FormDataView
     },
     {
       path: '/login',

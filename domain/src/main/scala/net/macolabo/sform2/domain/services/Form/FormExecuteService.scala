@@ -121,7 +121,7 @@ class FormExecuteService @Inject()(
             cachedPostRequest(Some(cid), request.hashed_form_id).flatMap(formPostRequest => {
               formPostRequest.postdata.map(postdata => {
                 // データ保存
-                val postdataId = postdataDAO.save(request.hashed_form_id, postdata.toString())
+                val postdataId = postdataDAO.save(request.hashed_form_id, formdata.user_group, postdata.toString())
                 // 同じキャッシュIDで再送されても二重に保存しないよう、保存したら消す
                 cache.remove(cid)
                 // Transfer実行

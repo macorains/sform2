@@ -47,6 +47,10 @@ function detail(data) {
   router.push({ name: 'form_detail', params: { form_id: data.hashed_id } })
 }
 
+function showData(data) {
+  router.push({ name: 'form_data', params: { form_id: data.hashed_id } })
+}
+
 function createForm() {
   const name = 'フォーム' + (data.value.length + 1)
   const formData = {
@@ -109,6 +113,10 @@ function deleteForm(row) {
           <BButton variant="primary" size="sm" @click="detail(row.item)" class="me-1">
             <i class="bi bi-pencil"></i>
             編集
+          </BButton>
+          <BButton variant="outline-primary" size="sm" @click="showData(row.item)" class="me-1">
+            <i class="bi bi-table"></i>
+            データ
           </BButton>
           <BButton variant="danger" size="sm" @click="deleteForm(row)">
             <i class="bi bi-trash"></i>
